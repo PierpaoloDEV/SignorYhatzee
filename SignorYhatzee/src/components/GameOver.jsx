@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSound } from '../hooks/useSound';
 
 const MEDALS = ['🥇', '🥈', '🥉'];
 const CONFETTI_COLORS = ['#f59e0b', '#fbbf24', '#fef3c7', '#ffffff', '#ef4444'];
@@ -19,6 +20,7 @@ const makeConfetti = () => Array.from({ length: 50 }, () => {
 // ranking: [{ name, color, result, notes: [] }], dal primo all'ultimo.
 export default function GameOver({ winner, subtitle, ranking, children }) {
   const [confetti] = useState(makeConfetti);
+  useSound('over', () => 'win', { onMount: true });
 
   return (
     <div className="app">

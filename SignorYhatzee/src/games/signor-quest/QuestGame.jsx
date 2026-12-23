@@ -1,5 +1,7 @@
 import { useShared } from '../../online/useShared';
 import { useQuestGame } from './hooks/useQuestGame';
+import { useSound } from '../../hooks/useSound';
+import { popupSound } from './sounds';
 import { publicGame } from './utils/engine';
 import SetupScreen from './components/SetupScreen';
 import ReadScreen from './components/ReadScreen';
@@ -23,7 +25,9 @@ const RULES = {
 
 export default function QuestGame({ onExit }) {
   const state = useShared(useQuestGame(), RULES);
-  const { game: { screen, queue, toRead, history }, online } = state;
+  const { game: { screen, queue, toRead, history, sober }, online } = state;
+  // Online ci pensano gli avvisi
+  useSound((!online && queue?.[0]) || null, (popup, before) => popupSound(popup, before, sober));
 
   let content;
   if (screen === 'setup') content = <SetupScreen state={state} onExit={onExit} />;

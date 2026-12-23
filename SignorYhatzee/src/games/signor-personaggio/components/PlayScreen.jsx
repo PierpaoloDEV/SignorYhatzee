@@ -7,6 +7,7 @@ import Modal from '../../../components/Modal';
 import PlayerButtons from '../../../components/PlayerButtons';
 import TurnBanner from '../../../components/TurnBanner';
 import { MAX_QUESTION } from '../constants';
+import { usePersonaggioSounds } from '../hooks/usePersonaggioSounds';
 import { GIVE_UP_SIPS, NO_SIPS, answererOf, knownBy } from '../utils/engine';
 import RulesInfo from './RulesInfo';
 
@@ -151,6 +152,7 @@ function WrittenQuestions({ game, me }) {
 export default function PlayScreen({ state, isHere, onExit }) {
   const { game, online, secret, can, answer, giveUp, closePopup, resetGame } = state;
   const [open, setOpen] = useState(null); // 'who' | 'giveUp'
+  usePersonaggioSounds(state);
   const close = () => setOpen(null);
   const asker = game.players[game.turn];
   const answerer = game.players[answererOf(game, isHere)];

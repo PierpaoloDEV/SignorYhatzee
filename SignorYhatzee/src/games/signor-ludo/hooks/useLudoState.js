@@ -4,7 +4,7 @@ import { uniqueNames } from "../../../utils/players";
 import { useSober } from "../../../utils/sober";
 import { COLORS, advanceTurn, applyMove, applyRoll, closePopup, newGame, selectDie } from "../utils/engine";
 
-const ROLL_MS = 600;
+const ROLL_MS = 700; // quanto dura il suono del dado
 const AUTO_MOVE_MS = 400;
 const AUTO_ADVANCE_MS = 800;
 

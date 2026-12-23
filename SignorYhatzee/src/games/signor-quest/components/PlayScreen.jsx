@@ -2,6 +2,7 @@ import { useState } from 'react';
 import ConfirmModal from '../../../components/ConfirmModal';
 import GameHeader from '../../../components/GameHeader';
 import Modal from '../../../components/Modal';
+import { useSound } from '../../../hooks/useSound';
 import { SKIP_SIPS, accuseWait, endOf, isTimeUp } from '../utils/engine';
 import { timeLeft, useNow } from '../utils/time';
 import PlayerButtons from '../../../components/PlayerButtons';
@@ -14,6 +15,7 @@ function PlayerMenu({ state, player, now, onClose }) {
   const { game, review, complete, accuse, skip } = state;
   const [step, setStep] = useState('menu');
   const [accused, setAccused] = useState(null);
+  useSound(step === 'judge', (judging) => judging && 'gong');
   const { name, color, quest } = game.players[player];
   const cancel = <button className="btn btn-outline btn-block" onClick={onClose}>Annulla</button>;
   const act = (move) => () => { onClose(); move(); };
@@ -105,6 +107,7 @@ export default function PlayScreen({ state, onExit }) {
   const [player, setPlayer] = useState(null);
   const [ending, setEnding] = useState(false);
   const timeUp = isTimeUp(game, now);
+  useSound(timeUp, (up) => up && 'gong');
   const { l: goal } = endOf(game);
 
   return (

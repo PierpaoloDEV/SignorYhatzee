@@ -4,6 +4,7 @@ import { savedRoomCode } from "../online/session";
 import { saveName, useSober, useSoberTheme } from "../utils/sober";
 import { load } from "../utils/storage";
 import SoberToggle from "./SoberToggle";
+import SoundToggle from "./SoundToggle";
 import "./HomeCarousel.css";
 
 const N = GAMES.length;
@@ -147,7 +148,10 @@ export default function HomeCarousel({ initialGame, onSelectGame, onOnline, onCh
       <button className="btn btn-outline online-btn" onClick={onOnline}>
         {roomCode ? `🌐 Rientra nella stanza ${roomCode}` : "🌐 Gioca online"}
       </button>
-      <SoberToggle onChange={onChangeSober} />
+      <div className="home-settings">
+        <SoberToggle onChange={onChangeSober} />
+        <SoundToggle />
+      </div>
       <p className="hint sober-line">{sober ? "Niente alcol, niente gioia. Si gioca e basta. 🥀" : "Gli stessi giochi, senza bere"}</p>
     </div>
   );

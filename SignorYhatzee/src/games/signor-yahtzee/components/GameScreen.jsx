@@ -1,6 +1,8 @@
 import GameHeader from "../../../components/GameHeader";
 import InfoList from "../../../components/InfoList";
 import TurnBanner from "../../../components/TurnBanner";
+import { useSound } from "../../../hooks/useSound";
+import { useSober } from "../../../utils/sober";
 import { CATEGORIES } from "../constants";
 import { describeRule } from "../utils/gameHelpers";
 import DiceArea from "./DiceArea";
@@ -27,7 +29,13 @@ export default function GameScreen({ state, onExit }) {
   const {
     players, player, rollsLeft, bet, betWithTrap, traps, trapMode, yahtzeeRoll, activeRules, totalScore,
     showManagementModal, setShowManagementModal, isMultiplayer, isHost, isMyTurn, currentIsOffline, roundCount, rulesMode,
+    rolling, popup,
   } = state;
+  const sober = useSober();
+  useSound(rolling, (on) => on && "dice");
+  useSound(yahtzeeRoll, (roll) => roll && "yahtzee");
+  useSound(popup, (open) => open && !sober && { drink: yahtzeeRoll ? 1.3 : 0.2 });
+  useSound(isMultiplayer && isMyTurn, (mine) => mine && "turn", { onMount: true, always: true });
 
   return (
     <div className="app game-screen">

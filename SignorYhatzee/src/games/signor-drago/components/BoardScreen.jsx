@@ -6,6 +6,7 @@ import InfoButton from '../../../components/InfoButton';
 import InfoList from '../../../components/InfoList';
 import TurnBanner from '../../../components/TurnBanner';
 import TurnNote from '../../../components/TurnNote';
+import { useSound } from '../../../hooks/useSound';
 import { useSober } from '../../../utils/sober';
 import { cellsFor } from '../constants/cells';
 import { EVENT_TITLES, typeOf } from '../constants/cellTypes';
@@ -41,6 +42,11 @@ export default function BoardScreen({ state, onExit }) {
   const cells = cellsFor(sober);
   const [inspectedCell, setInspectedCell] = useState(null);
   const { name, color } = players[currentPlayerIndex];
+  useSound(rolling, (on) => on && 'dice');
+  useSound(
+    eventModalOpen && activeCell ? `${currentPlayerIndex}-${activeCell.numero}` : null,
+    (landed) => landed && (typeOf(activeCell, sober).sound ?? 'step'),
+  );
 
   const effects = lastingEffects.map((e) => ({
     key: `${e.player}-${e.cell}`,

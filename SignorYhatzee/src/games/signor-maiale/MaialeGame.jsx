@@ -1,6 +1,7 @@
 import { useShared } from '../../online/useShared';
 import { starterOf } from './utils/engine';
 import { useMaialeGame } from './hooks/useMaialeGame';
+import { useMaialeSounds } from './hooks/useMaialeSounds';
 import SetupScreen from './components/SetupScreen';
 import PickScreen from './components/PickScreen';
 import RaceScreen from './components/RaceScreen';
@@ -26,6 +27,7 @@ const RULES = {
 
 export default function MaialeGame({ onExit }) {
   const state = useShared(useMaialeGame(), RULES);
+  useMaialeSounds(state);
   // La classifica aspetta che l'ultima birra sia arrivata
   const Screen = SCREENS[state.phase && state.game.screen === 'over' ? 'race' : state.game.screen];
   return <Screen state={state} onExit={onExit} />;

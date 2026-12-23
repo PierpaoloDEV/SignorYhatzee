@@ -4,6 +4,7 @@ import EventModal from '../../../components/EventModal';
 import GameHeader from '../../../components/GameHeader';
 import TurnBanner from '../../../components/TurnBanner';
 import TurnNote from '../../../components/TurnNote';
+import { useSound } from '../../../hooks/useSound';
 import RulesInfo from './RulesInfo';
 
 const SWIPE_PX = 30;
@@ -54,6 +55,8 @@ export default function WheelScreen({ state, onExit }) {
   const { name, color } = players[currentPlayerIndex];
   const swipeStart = useRef(null);
   const [leaving, setLeaving] = useState(false);
+  useSound(spinning, (on) => on && 'wheel');
+  useSound(eventModalOpen, (open) => open && 'ding');
 
   const handlePointerUp = (e) => {
     if (swipeStart.current !== null && Math.abs(e.clientX - swipeStart.current) > SWIPE_PX) spinWheel();

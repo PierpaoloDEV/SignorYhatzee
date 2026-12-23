@@ -58,7 +58,7 @@ export default function RaceScreen({ state, onExit }) {
       <main className="app-main">
         <Track game={game} phase={phase} throws={throws} />
         <Powers state={state} />
-        <TurnNote who={starterOf(game).name} />
+        <TurnNote who={starterOf(game).name} busy={game.round === 0 || phase !== null || !canAct(game)} />
         <button className="btn btn-primary btn-block race-btn" disabled={!can('run') || phase !== null || !canAct(game)} onClick={run}>
           {phase === 'run' ? '🐖 Corrono...' : game.round === 0 ? '🏁 Via!' : `🐖 Giro ${game.round + 1}`}
         </button>

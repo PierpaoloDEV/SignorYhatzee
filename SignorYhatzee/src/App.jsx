@@ -2,6 +2,7 @@ import { Suspense, lazy, useEffect, useState } from "react";
 import HomeCarousel from "./components/HomeCarousel";
 import { LOADERS, SCREENS as GAME_SCREENS } from "./games/screens";
 import { useAndroidBackButton } from "./hooks/useAndroidBackButton";
+import { useTapSound } from "./hooks/useTapSound";
 import { SoberContext, loadSober, saveSober } from "./utils/sober";
 
 const loadOnline = () => import("./online/OnlineRoom");
@@ -16,6 +17,7 @@ export default function App() {
   const [lastGame, setLastGame] = useState(active); // la home riparte da qui
   const [sober, setSober] = useState(loadSober);
   useAndroidBackButton();
+  useTapSound();
 
   const changeSober = (value) => {
     saveSober(value);

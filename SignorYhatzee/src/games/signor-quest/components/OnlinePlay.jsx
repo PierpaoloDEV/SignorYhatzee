@@ -2,6 +2,7 @@ import { useState } from 'react';
 import ConfirmModal from '../../../components/ConfirmModal';
 import GameHeader from '../../../components/GameHeader';
 import Modal from '../../../components/Modal';
+import { useSound } from '../../../hooks/useSound';
 import { SKIP_SIPS, accuseWait, canAct, endOf, isAccused } from '../utils/engine';
 import { timeLeft, useNow } from '../utils/time';
 import PlayerButtons from '../../../components/PlayerButtons';
@@ -60,6 +61,7 @@ export default function OnlinePlay({ state, onExit }) {
   const { game, secret, online, resetGame, finish, reveal, startAccuse, skip, withdraw, join } = state;
   const now = useNow();
   const [shown, setShown] = useState(false);
+  useSound(shown, (on) => on && 'psst');
   const [open, setOpen] = useState(null); // 'accuse' | 'skip' | 'end'
   const close = () => setOpen(null);
   const me = game.players.findIndex((p) => p.name === online.me.name);

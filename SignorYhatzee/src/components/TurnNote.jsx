@@ -1,8 +1,11 @@
+import { useSound } from '../hooks/useSound';
 import { isPresent, useOnline } from '../online/context';
 
 // Online, sotto al turno: chi si aspetta, e chi gioca per chi è scollegato.
-export default function TurnNote({ who }) {
+// Avvisa anche con un suono, ma non mentre sta succedendo altro (busy).
+export default function TurnNote({ who, busy = false }) {
   const net = useOnline();
+  useSound(!busy && who === net?.me.name, (mine) => mine && 'turn', { onMount: true, always: true });
   if (!net) return null;
   if (!net.isConnected) return <p className="hint">📡 Connessione persa, sto rientrando…</p>;
   if (who === net.me.name) return <p className="turn-note">👉 Tocca a te!</p>;

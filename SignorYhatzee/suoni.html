@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Prova dei suoni</title>
+  <!-- Solo per lo sviluppo: la build parte da index.html e questa pagina resta fuori -->
+  <link rel="stylesheet" href="/src/App.css" />
+  <style>
+    body { --accent: #22c55e; --accent2: #15803d; --accent-rgb: 34 197 94; }
+    .app { padding-bottom: 130px; }
+    .sound-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; width: 100%; }
+    .sound { display: flex; align-items: stretch; gap: 8px; }
+    .sound-play { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface2); color: var(--text); text-align: left; }
+    .sound-play:active { transform: scale(.98); }
+    .sound-play.playing { border-color: var(--accent); }
+    .sound-icon { font-size: 1.6rem; }
+    .sound-play b { display: block; }
+    .sound-play small { color: var(--muted); }
+    .sound-redo { flex: none; width: 86px; border: 1px solid var(--line); border-radius: 12px; background: none; color: var(--muted); font-size: .8rem; }
+    .sound-redo[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); background: rgb(var(--gold-rgb) / .12); font-weight: 700; }
+    .sound-bar { position: fixed; inset: auto 0 0; padding: 14px 16px; background: var(--surface); border-top: 1px solid var(--line); }
+    .sound-bar > div { max-width: 640px; margin: 0 auto; display: flex; align-items: center; gap: 12px; }
+    .sound-bar p { flex: 1; min-width: 0; font-size: .9rem; user-select: text; }
+    h2 { width: 100%; }
+  </style>
+</head>
+<body>
+  <div class="app app--wide">
+    <h1 class="title">🔊 Prova dei suoni</h1>
+    <p class="subtitle">Tocca un suono per ascoltarlo. Se non ti piace, segna "Da rifare": in basso si crea l'elenco.</p>
+    <div id="groups" class="app-main"></div>
+  </div>
+  <div class="sound-bar"><div>
+    <p id="summary" aria-live="polite"></p>
+    <button id="copy" class="btn btn-primary btn-small">📋 Copia</button>
+  </div></div>
+
+  <script type="module">
+    import { SOUND_NAMES, playSound } from '/src/utils/sounds.js';
+
+    const GROUPS = {
+      'Tutti i giochi': {
+        dice: ['🎲', 'Dado', 'rotola e si ferma'],
+        tap: ['👉', 'Tocco', 'sui tasti principali'],
+        turn: ['🔔', 'Tocca a te', 'quando arriva il tuo turno online'],
+        drink: ['🍺', 'Bevuta', 'glu glu e tintinnio'],
+        drip: ['💧', 'Goccia triste', 'accendendo la modalità astemio'],
+        win: ['🏆', 'Vittoria', 'fine partita'],
+      },
+      'Signor Maiale: corsa e versi': {
+        start: ['🎺', 'Via', 'inizio della corsa'],
+        gallop: ['🐖', 'Galoppo', 'a ogni giro'],
+        finish: ['🏁', 'Traguardo', 'campanella e pubblico'],
+        oink: ['🐷', 'Grugnito', 'scelta del maiale e scatti'],
+        squeal: ['😱', 'Strillo', 'quando un maiale muore'],
+        fart: ['💨', 'Peto', "l'evento del peto"],
+      },
+      'Signor Maiale: come si muore': {
+        explosion: ['💣', 'Esplosione', 'mina, petardo, missile, atomica, meteorite'],
+        shot: ['🔫', 'Sparo', 'la polizia'],
+        bolt: ['⚡', 'Fulmine', 'fulminato'],
+        ufo: ['🛸', 'UFO', 'rapimento e portale'],
+        roar: ['🦖', 'Ruggito', 'dinosauro, squalo e draghi'],
+        fall: ['🚽', 'Caduta e tonfo', 'tutto quello che cade dal cielo'],
+      },
+      'Signor Maiale: catastrofi': {
+        siren: ['☢️', 'Sirena', "prima dell'atomica"],
+        howl: ['🐺', 'Ululato', 'branco di lupi'],
+        wind: ['🌪️', 'Vento', 'tornado'],
+        wave: ['🌊', 'Onda', 'tsunami'],
+        zombie: ['🧟', 'Zombie', 'apocalisse zombie'],
+      },
+      'Gli altri giochi': {
+        wheel: ['🎡', 'Ruota', 'Wheel: ticchetta e rallenta'],
+        ding: ['🔔', 'Ding', 'Wheel: la ruota si è fermata'],
+        trombone: ['🎺', 'Trombone triste', 'sfortune, e chi perde il maiale'],
+        step: ['👣', 'Passo', 'Ludo: la pedina si muove'],
+        pop: ['💥', 'Mangiata', 'Ludo: pedina mandata a casa'],
+        yahtzee: ['🎰', 'Yahtzee!', 'Yahtzee: cinque dadi uguali'],
+        psst: ['🤫', 'Psst', 'Quest: missione segreta'],
+        gong: ['🛎️', 'Gong', 'Quest: accusa'],
+        yes: ['✅', 'Sì', 'Personaggio: risposta sì'],
+        no: ['❌', 'No', 'Personaggio: risposta no'],
+      },
+    };
+
+    const KEY = 'suoni:da-rifare';
+    const labels = {};
+    let redo = new Set(JSON.parse(localStorage.getItem(KEY) ?? '[]'));
+    const text = () => (redo.size === 0 ? 'Vanno bene tutti' : `Da rifare: ${SOUND_NAMES.filter((n) => redo.has(n)).map((n) => labels[n]).join(', ')}`);
+    const summary = document.getElementById('summary');
+
+    for (const [title, sounds] of Object.entries(GROUPS)) {
+      const heading = document.createElement('h2');
+      heading.className = 'section-title';
+      heading.textContent = title;
+      const list = document.createElement('div');
+      list.className = 'sound-list';
+      for (const [name, [icon, label, hint]] of Object.entries(sounds)) {
+        labels[name] = label;
+        const row = document.createElement('div');
+        row.className = 'sound';
+        row.innerHTML = `<button class="sound-play" data-sound="${name}"><span class="sound-icon">${icon}</span><span><b>${label}</b><small>${hint}</small></span></button>
+          <button class="sound-redo" aria-pressed="${redo.has(name)}" aria-label="Da rifare: ${label}">Da rifare</button>`;
+        const [play, again] = row.querySelectorAll('button');
+        play.onclick = () => {
+          playSound(name, { silent: false });
+          document.querySelector('.playing')?.classList.remove('playing');
+          play.classList.add('playing');
+        };
+        again.onclick = () => {
+          if (!redo.delete(name)) redo.add(name);
+          again.setAttribute('aria-pressed', redo.has(name));
+          localStorage.setItem(KEY, JSON.stringify([...redo]));
+          summary.textContent = text();
+        };
+        list.append(row);
+      }
+      document.getElementById('groups').append(heading, list);
+    }
+    summary.textContent = text();
+    document.getElementById('copy').onclick = async (e) => {
+      await navigator.clipboard.writeText(text());
+      e.target.textContent = '✅ Copiato';
+      setTimeout(() => { e.target.textContent = '📋 Copia'; }, 1500);
+    };
+  </script>
+</body>
+</html>

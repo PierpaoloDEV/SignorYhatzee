@@ -24,7 +24,7 @@ const baseMatch = (over = {}) => ({
 const local = (over) => renderHook(() => useGameState(null, baseMatch(over)));
 const roll = (hook) => {
   act(() => hook.result.current.rollDice());
-  act(() => vi.advanceTimersByTime(400));
+  act(() => vi.advanceTimersByTime(700));
 };
 const settle = (hook) => {
   for (let i = 0; i < 10; i++) {
@@ -163,7 +163,7 @@ describe('online', () => {
     remote('c', 'ROLL_DICE');
     expect(hook.result.current.rolling).toBe(false);
     remote('b', 'ROLL_DICE');
-    act(() => vi.advanceTimersByTime(400));
+    act(() => vi.advanceTimersByTime(700));
     expect(hook.result.current.rollsLeft).toBe(2);
     remote('b', 'SELECT_CATEGORY', { cat: '__proto__' });
     remote('b', 'TOGGLE_HOLD', { index: 99 });

@@ -3,6 +3,7 @@ import { useAutosave, useSaved } from '../../../hooks/useAutosave';
 import { uniqueNames } from '../../../utils/players';
 import { useSober } from '../../../utils/sober';
 import { DEFAULT_FINISH } from '../constants';
+import { SIREN_S } from '../sounds';
 import * as engine from '../utils/engine';
 
 // Durata delle animazioni, vedi signor-maiale.css e Throws.jsx
@@ -41,7 +42,8 @@ export function useMaialeGame() {
     if (animation.phase || !engine.canAct(game)) return;
     const next = engine.playRound(game);
     setGame(next);
-    const steps = [next.disaster ? { phase: 'disaster', ms: DISASTER_MS } : { phase: 'run', ms: RUN_MS }];
+    const steps = [{ phase: 'run', ms: RUN_MS }];
+    if (next.disaster) steps[0] = { phase: 'disaster', ms: DISASTER_MS + (next.disaster === 'nuke' ? SIREN_S * 1000 : 0) };
     const deadly = next.disaster !== 'nuke' && next.log.some((l) => l.type === 'death');
     if (next.log.length > 0) steps.push({ phase: 'event', ms: deadly ? DEATH_MS : EVENT_MS });
     animate(steps);

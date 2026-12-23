@@ -15,6 +15,7 @@
   overflow: hidden;
 }
 
+.home-settings { display: flex; align-items: center; gap: 8px; }
 /* Sotto all'interruttore, vicina: così la home sta intera anche sui telefoni bassi */
 .sober-line { margin-top: -16px; }
 

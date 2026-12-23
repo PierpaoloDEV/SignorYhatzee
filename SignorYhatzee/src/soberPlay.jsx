@@ -3,14 +3,18 @@ import { expect } from 'vitest';
 import { LOADERS } from './games/screens';
 import { SoberContext } from './utils/sober';
 
-// Solo per i test: gioca da astemi e controlla che non si parli mai di alcol
+// Solo per i test: gioca partite intere, e da astemi controlla che non si parli mai di alcol
 export const ALCOHOL = /\bbev|\bber(e|rà|ranno)\b|sors[oi]|alcol|\bshot\b|birr|brind|ubriac|drink|🍺|🍻|🥂|🥃|🍷/i;
 export const NAMES = ['Ada', 'Bob', 'Carla'];
 
-export async function soberGame(id) {
+export async function gameScreen(id, sober) {
   const { default: Screen } = await LOADERS[id]();
-  return (props) => <SoberContext.Provider value><Screen {...props} /></SoberContext.Provider>;
+  return (props) => <SoberContext.Provider value={sober}><Screen {...props} /></SoberContext.Provider>;
 }
+export const soberGame = (id) => gameScreen(id, true);
+
+// Le birre che volano in Maiale: jsdom non sa animare
+export const fakeAnimations = () => { Element.prototype.animate = () => ({ cancel() {} }); };
 
 // Partite sempre uguali: di solito si tocca il tasto principale, ogni tanto uno a caso
 const LEAVES = /nuova partita|ricomincia|abbandona|giocatori|home|termina|altri giochi|altro gioco|rimuovi/i;
@@ -31,7 +35,10 @@ export function playStep(box, id, step) {
   const banned = id === 'yahtzee' ? new RegExp(`${ALCOHOL.source}|scommess[ae](?!,)|trappol[ae](?! o)|💣|🎰`, 'i') : ALCOHOL;
   const words = [box.textContent, ...[...box.querySelectorAll('[title], [aria-label], [placeholder]')].map((e) => `${e.title} ${e.getAttribute('aria-label')} ${e.placeholder}`)];
   expect(words.filter((w) => banned.test(w)).map((w) => w.slice(Math.max(0, w.search(banned) - 60), w.search(banned) + 60))).toEqual([]);
+  tapSomething(box, step);
+}
 
+export function tapSomething(box, step) {
   const field = box.querySelector('.pass-phone input, .personaggio-turn input, .panel input[type="text"], .panel input:not([type])');
   if (field && !field.value) fireEvent.change(field, { target: { value: `Tizio ${step}` } });
   // Se c'è una finestra aperta si tocca solo lì, come farebbe un dito

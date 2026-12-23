@@ -3,6 +3,7 @@
 Giochi da tavolo alcolici per il telefono: Yahtzee, Drago, Ludo, Wheel, Maiale (la corsa dei maiali), Quest (missioni segrete) e Personaggio (indovina chi sei).
 Si gioca su un telefono solo o online, ognuno col suo.
 Dalla home si può accendere la modalità astemio: stessi giochi, senza le regole sul bere (vedi `src/utils/sober.js`).
+I suoni sono generati dal codice, senza file audio (`src/utils/sounds.js`): con l'app avviata si ascoltano tutti su `/suoni.html`.
 App React + Vite, impacchettata per Android con Capacitor.
 
 ## Avvio

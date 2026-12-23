@@ -1,5 +1,8 @@
+import { useSound } from '../hooks/useSound';
+
 // Il telefono passa a un giocatore, che poi vede da solo qualcosa di segreto
 export default function PassPhone({ player: { name, color }, hint, label, onReady }) {
+  useSound(name, () => 'psst', { onMount: true });
   return (
     <div className="panel pass-phone" style={{ '--player-color': color }}>
       <div className="event-icon">🤫</div>

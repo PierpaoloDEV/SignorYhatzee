@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import Modal from '../../../components/Modal';
+import { useSound } from '../../../hooks/useSound';
+import { newsSound } from '../sounds';
 import { LAST_SIPS, SKIP_SIPS, WRONG_SIPS } from '../utils/engine';
 import PlayerButtons from '../../../components/PlayerButtons';
 import QuestCard from './QuestCard';
@@ -32,6 +34,7 @@ function News({ game, me }) {
     const timer = setTimeout(() => setSeen(game.newsCount), NEWS_MS);
     return () => clearTimeout(timer);
   }, [game.newsCount, seen]);
+  useSound(game.newsCount, (_, before) => newsSound(game, me, before), { always: true });
   // Una partita nuova ricomincia a contare da capo
   if (seen > game.newsCount) setSeen(game.newsCount);
 
@@ -48,6 +51,10 @@ function Request({ state, me }) {
   const { game, can, judge, vote, giveSip } = state;
 
   const accusation = game.trials.find((t) => t.type === 'accuse' && t.player === me);
+  const revealed = me >= 0 && game.trials.find((t) => t.type === 'reveal' && t.player !== me && t.votes[me] === undefined);
+  useSound(accusation?.by, (by) => by !== undefined && 'gong', { always: true });
+  useSound(revealed ? revealed.player : null, (player) => player !== null && 'turn', { always: true });
+
   if (accusation) {
     const { name, color } = game.players[accusation.by];
     return (
@@ -83,7 +90,6 @@ function Request({ state, me }) {
     );
   }
 
-  const revealed = me >= 0 && game.trials.find((t) => t.type === 'reveal' && t.player !== me && t.votes[me] === undefined);
   if (revealed) {
     const { name, color } = game.players[revealed.player];
     return (

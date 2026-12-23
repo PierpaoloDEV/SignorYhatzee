@@ -5,8 +5,10 @@ import InfoList from "../../../components/InfoList";
 import Modal from "../../../components/Modal";
 import TurnBanner from "../../../components/TurnBanner";
 import TurnNote from "../../../components/TurnNote";
+import { useSound } from "../../../hooks/useSound";
 import { forMode, useSober } from "../../../utils/sober";
 import { COLOR_EMOJIS, COLOR_HEX, nameOf } from "../utils/engine";
+import { moveSound, popupSound } from "../utils/sounds";
 import Board from "./Board";
 
 const RULES = [
@@ -25,6 +27,9 @@ export default function BoardScreen({ state, onExit }) {
   } = state;
   const sober = useSober();
   const hex = COLOR_HEX[color];
+  useSound(rolling, (on) => on && "dice");
+  useSound(tokens, moveSound);
+  useSound(popup, popupSound);
   const mine = can("rollDice");
   const choosing = selectableTokens.length > 0 && hasRolled && mine;
 

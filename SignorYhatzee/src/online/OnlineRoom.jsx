@@ -2,6 +2,7 @@ import { Suspense, useCallback, useRef, useState } from 'react';
 import ConfirmModal from '../components/ConfirmModal';
 import Modal from '../components/Modal';
 import SoberToggle from '../components/SoberToggle';
+import SoundToggle from '../components/SoundToggle';
 import { GAMES, getGame } from '../games/catalog';
 import { SCREENS } from '../games/screens';
 import { SoberContext, useSober } from '../utils/sober';
@@ -181,6 +182,7 @@ function RoomMenu({ room, onCloseGame, onCloseQuest, onHome, onClose }) {
           {isHost && channels.quest && (
             <button className="btn btn-outline btn-block" onClick={() => ask('Chiudere Signor Quest?', 'Missioni e punti andranno persi per tutti.', 'Chiudi', () => { onCloseQuest(); onClose(); })}>🎯 Chiudi Signor Quest</button>
           )}
+          <SoundToggle className="btn btn-outline btn-block" withLabel />
           <button className="btn btn-outline btn-block" onClick={onHome}>🏠 Home (il posto resta tuo)</button>
           <button className="btn btn-danger btn-block" onClick={() => ask('Uscire dalla stanza?', 'Gli altri continueranno senza di te.', 'Esci', room.leaveRoom)}>🚪 Esci dalla stanza</button>
           {isHost && (

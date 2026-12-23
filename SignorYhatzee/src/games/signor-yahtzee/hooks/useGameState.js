@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { BET_OPTS, CATEGORIES, RULES_MODE_OPTS, SPECIAL_RULES, TRAP_OPTS } from "../constants";
 import { calculateScore, rollRandom, getCounts, hasOfAKind, isGameComplete, resolveRule } from "../utils/gameHelpers";
-import { triggerHaptic } from "../utils/haptics";
+import { vibrate } from "../../../utils/haptics";
 import { shuffle, uniqueNames } from "../../../utils/players";
 import { useAutosave } from "../../../hooks/useAutosave";
 import { saveName } from "../../../utils/sober";
@@ -9,6 +9,7 @@ import { clear } from "../../../utils/storage";
 
 const FRESH_DICE = [1, 1, 1, 1, 1];
 const NONE_HELD = [false, false, false, false, false];
+const ROLL_MS = 700; // quanto dura il suono dei dadi
 
 // Cosa resta da fare dopo aver chiuso il popup:
 //   midTurn  il turno continua (altrimenti passa al prossimo)
@@ -334,8 +335,9 @@ export function useGameState(multiplayer = null, saved = null, sober = false) {
   // altrimenti si esegue qui.
   const play = (action, payload) => {
     if (!isMyTurn) return;
-    // Vibra il telefono di chi gioca, non quello dell'host che esegue la mossa
-    if (action === "ROLL_DICE" || action === "SELECT_CATEGORY") triggerHaptic();
+    // Vibra il telefono di chi gioca, non quello dell'host che esegue la mossa.
+    // I pulsanti lo fanno già da soli, vedi useTapSound
+    if (action === "SELECT_CATEGORY") vibrate(40);
     if (isGuest) multiplayer.sendAction(action, payload);
     else perform(action, payload);
   };
@@ -457,7 +459,7 @@ export function useGameState(multiplayer = null, saved = null, sober = false) {
 
       setRollsLeft((r) => r - 1);
       setRolling(false);
-    }, 400);
+    }, ROLL_MS);
   };
 
   const addDrinks = (sips) => setDrinkStats((prev) => {

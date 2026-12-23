@@ -7,7 +7,10 @@ import { questsFor } from './games/signor-quest/quests';
 import { optionsFor } from './games/signor-wheel/options';
 import { ALCOHOL, NAMES, fixedRandom, playStep, soberGame } from './soberPlay';
 import { forMode } from './utils/sober';
+import { playSound } from './utils/sounds';
 import { load, save } from './utils/storage';
+
+vi.mock('./utils/sounds', async (original) => ({ ...(await original()), playSound: vi.fn() }));
 
 // `tipo` è un nome interno, non si vede
 const mentions = (list) => list.map((item) => JSON.stringify({ ...item, tipo: undefined })).filter((text) => ALCOHOL.test(text));
@@ -69,6 +72,7 @@ it.each(GAMES.map((g) => [g.name, g.id]))('%s: una partita intera da astemi, che
   [...container.querySelectorAll('.player-names input')].forEach((input, i) => fireEvent.change(input, { target: { value: NAMES[i] ?? '' } }));
   fireEvent.click(container.querySelector('.panel > .btn-primary'));
 
+  playSound.mockClear();
   const steps = id === 'wheel' ? 300 : 4000; // la ruota non ha una fine
   let ended = false;
   for (let i = 0; i < steps && !ended; i++) {
@@ -78,4 +82,7 @@ it.each(GAMES.map((g) => [g.name, g.id]))('%s: una partita intera da astemi, che
   }
   expect(ended).toBe(id !== 'wheel');
   expect(load(id)).toBe(null);
+  const heard = playSound.mock.calls.map(([name]) => name);
+  expect(heard.length).toBeGreaterThan(10);
+  expect(heard).not.toContain('drink');
 }, 60_000);

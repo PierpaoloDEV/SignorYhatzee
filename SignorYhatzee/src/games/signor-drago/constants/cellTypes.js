@@ -1,9 +1,10 @@
+// sound: quando ci si atterra. Le altre fanno solo il passo della pedina
 const CELL_TYPES = {
   inizio: { label: 'Partenza', icon: '🚩', color: '#22c55e' },
-  fine: { label: 'Vittoria', icon: '🏆', color: '#fbbf24' },
-  drago: { label: 'Drago', icon: '🐉', color: '#ef4444' },
-  sfortuna: { label: 'Sfortuna', icon: '💀', color: '#7c3aed' },
-  sorso: { label: 'Sorso', icon: '🍺', color: '#f97316' },
+  fine: { label: 'Vittoria', icon: '🏆', color: '#fbbf24', sound: 'finish' },
+  drago: { label: 'Drago', icon: '🐉', color: '#ef4444', sound: 'roar' },
+  sfortuna: { label: 'Sfortuna', icon: '💀', color: '#7c3aed', sound: 'trombone' },
+  sorso: { label: 'Sorso', icon: '🍺', color: '#f97316', sound: 'drink' },
   sfida: { label: 'Sfida', icon: '⚔️', color: '#3b82f6' },
   penitenza: { label: 'Penitenza', icon: '🎭', color: '#ec4899' },
   gruppo: { label: 'Gruppo', icon: '👥', color: '#06b6d4' },

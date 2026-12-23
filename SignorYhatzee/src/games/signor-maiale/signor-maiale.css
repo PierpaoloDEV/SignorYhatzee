@@ -566,8 +566,10 @@
   justify-content: center;
   overflow: hidden;
   pointer-events: none;
-  animation: disaster-veil 2.4s both;
+  animation: disaster-veil calc(2.4s + var(--wait)) both;
+  --wait: 0s;
 }
+.disaster--nuke { --wait: 1.4s; } /* prima suona la sirena, vedi sounds.js */
 .disaster > * { position: absolute; }
 .disaster-title {
   top: 12%;
@@ -583,9 +585,9 @@
 }
 @keyframes disaster-veil { 0% { background: transparent; } 15%, 85% { background: rgb(0 0 0 / .65); opacity: 1; } 100% { background: transparent; opacity: 0; } }
 
-.disaster-bomb { font-size: 5rem; animation: nuke-fall .9s ease-in both; }
-.disaster-flash { inset: 0; background: #fff; opacity: 0; animation: nuke-flash 1.2s .85s both; }
-.disaster-cloud { font-size: 15rem; line-height: 1; opacity: 0; filter: sepia(1) saturate(4) brightness(1.1); animation: nuke-cloud 1.4s 1s ease-out both; }
+.disaster-bomb { font-size: 5rem; animation: nuke-fall .9s var(--wait) ease-in both; }
+.disaster-flash { inset: 0; background: #fff; opacity: 0; animation: nuke-flash 1.2s calc(.85s + var(--wait)) both; }
+.disaster-cloud { font-size: 15rem; line-height: 1; opacity: 0; filter: sepia(1) saturate(4) brightness(1.1); animation: nuke-cloud 1.4s calc(1s + var(--wait)) ease-out both; }
 @keyframes nuke-fall { from { transform: translateY(-90vh) rotate(-40deg); } 98% { opacity: 1; } to { opacity: 0; } }
 @keyframes nuke-flash { 0% { opacity: 0; } 10%, 30% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes nuke-cloud { from { opacity: 0; transform: translateY(140px) scale(.2); } 30% { opacity: 1; } to { opacity: 1; transform: scale(1.2); } }
