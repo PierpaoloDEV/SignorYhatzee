@@ -9,6 +9,7 @@ const SCREENS = { setup: SetupScreen, pick: PickScreen, race: RaceScreen, over: 
 
 export default function MaialeGame({ onExit }) {
   const state = useMaialeGame();
-  const Screen = SCREENS[state.game.screen];
+  // La classifica aspetta che l'ultima birra sia arrivata
+  const Screen = SCREENS[state.phase && state.game.screen === 'over' ? 'race' : state.game.screen];
   return <Screen state={state} onExit={onExit} />;
 }

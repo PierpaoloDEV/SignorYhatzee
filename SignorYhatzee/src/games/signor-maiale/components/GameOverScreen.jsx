@@ -24,7 +24,7 @@ export default function GameOverScreen({ state, onExit }) {
   return (
     <GameOver
       winner={champions.join(', ') || pigNames}
-      subtitle={champions.length > 0 ? `${pigNames} taglia il traguardo! 🐷` : 'Era un randagio: avete perso tutti! 🐗'}
+      subtitle={champions.length > 0 ? `${pigNames} ${game.winners.length > 1 ? 'tagliano' : 'taglia'} il traguardo! 🐷` : 'Era un randagio: avete perso tutti! 🐗'}
       ranking={rows}
     >
       <EndActions onRematch={startGame} onChangePlayers={resetGame} onExit={onExit} />

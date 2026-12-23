@@ -2,11 +2,11 @@ import { useState } from 'react';
 import ConfirmModal from '../../../components/ConfirmModal';
 import Modal from '../../../components/Modal';
 import { PIGS } from '../constants';
-import { SHIFT, canAvenge, canDope, isAlive } from '../utils/engine';
+import { SHIFT, canAvenge, canDope, isAlive, isDying } from '../utils/engine';
 
 // Doping (maiale vivo) e vendetta (maiale morto), una volta per corsa ciascuno.
 export default function Powers({ state }) {
-  const { game, moving, dope, avenge } = state;
+  const { game, phase, dope, avenge } = state;
   const [active, setActive] = useState(null); // giocatore che sta usando il potere
   const close = () => setActive(null);
   const player = active === null ? null : game.players[active];
@@ -15,13 +15,13 @@ export default function Powers({ state }) {
     <>
       <div className="powers">
         {game.players.map((p, i) => {
-          const alive = isAlive(game.pigs[p.pig]) || (moving && game.pigs[p.pig].deathRound === game.round);
+          const alive = isAlive(game.pigs[p.pig]) || isDying(game, p.pig, phase);
           return (
             <button
               key={p.name}
               className="power"
               style={{ '--pig-color': PIGS[p.pig].color }}
-              disabled={moving || !(canDope(game, i) || canAvenge(game, i))}
+              disabled={phase !== null || !(canDope(game, i) || canAvenge(game, i))}
               aria-label={`${p.name}: ${alive ? 'doping' : 'vendetta'}`}
               onClick={() => setActive(i)}
             >

@@ -1,6 +1,6 @@
 import EventModal from '../../../components/EventModal';
 import Modal from '../../../components/Modal';
-import { DEATHS, PIGS } from '../constants';
+import { DEATHS, DISASTERS, PIGS } from '../constants';
 import { DEATH_SIPS, ownersOf } from '../utils/engine';
 
 const names = (game, indexes) => indexes.map((i) => game.players[i].name).join(', ');
@@ -35,6 +35,36 @@ function DeathPopup({ game, pig, onClose }) {
   );
 }
 
+const SipList = ({ game, sips }) => (
+  <div className="sip-list">
+    {Object.entries(sips).map(([i, count]) => (
+      <span key={i} className="sip">{game.players[i].name} <b>{count}</b></span>
+    ))}
+  </div>
+);
+
+function DisasterPopup({ game, popup, onClose }) {
+  const { icon, title, text } = DISASTERS[popup.kind];
+  const pigs = (type) => game.log.filter((l) => l.type === type).map((l) => PIGS[l.pig].name).join(', ');
+
+  return (
+    <EventModal
+      icon={icon}
+      label="Catastrofe"
+      title={title}
+      text={popup.kind === 'zombie' ? `${pigs('zombie')} ${text}` : text}
+      color="var(--red)"
+      shake
+      onClose={onClose}
+    >
+      {popup.kind === 'nuke' && (
+        <p className="event-text">💀 {pigs('death') || 'Nessuno'}<br />☢️ {pigs('mutant')}</p>
+      )}
+      <SipList game={game} sips={popup.sips} />
+    </EventModal>
+  );
+}
+
 function GivePopup({ game, popup, onGive }) {
   const { from, left, win } = popup;
   return (
@@ -56,6 +86,7 @@ export default function Popup({ state }) {
 
   if (popup.type === 'death') return <DeathPopup key={popup.pig} game={game} pig={popup.pig} onClose={closePopup} />;
   if (popup.type === 'give') return <GivePopup game={game} popup={popup} onGive={giveSip} />;
+  if (popup.type === 'disaster') return <DisasterPopup game={game} popup={popup} onClose={closePopup} />;
   if (popup.type === 'strayWin') {
     return (
       <EventModal
@@ -75,11 +106,7 @@ export default function Popup({ state }) {
       text={popup.stray ? 'Un randagio ha fatto bere tutti.' : ''}
       onClose={closePopup}
     >
-      <div className="sip-list">
-        {Object.entries(popup.sips).map(([i, sips]) => (
-          <span key={i} className="sip">{game.players[i].name} <b>{sips}</b></span>
-        ))}
-      </div>
+      <SipList game={game} sips={popup.sips} />
     </EventModal>
   );
 }

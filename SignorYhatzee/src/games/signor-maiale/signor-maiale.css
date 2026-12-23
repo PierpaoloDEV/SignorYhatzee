@@ -20,6 +20,7 @@
 
 /* ── Pista ───────────────────────────────────────────────── */
 .track {
+  position: relative;
   width: 100%;
   padding: 6px 12px 10px;
   border: 1px solid var(--line);
@@ -38,7 +39,6 @@
   height: 34px;
   padding-right: 10px;
   border-radius: 6px;
-  overflow: hidden;
   background: #4a3222;
 }
 .lane-ground::after {
@@ -46,6 +46,7 @@
   position: absolute;
   inset: 0 0 0 auto;
   width: 10px;
+  border-radius: 0 6px 6px 0;
   background: repeating-conic-gradient(#fff 0 25%, #111 0 50%) 0 0 / 10px 10px;
 }
 .lane-run {
@@ -53,7 +54,7 @@
   height: 100%;
   background: repeating-linear-gradient(90deg, transparent 0 calc(5% - 1px), rgb(255 255 255 / .12) calc(5% - 1px) 5%);
 }
-.pig {
+.pig-spot {
   position: absolute;
   top: 0;
   left: calc((100% - 30px) * var(--progress));
@@ -61,9 +62,9 @@
   font-size: 24px;
   line-height: 34px;
   text-align: center;
-  transform: scaleX(-1); /* l'emoji guarda a sinistra */
   transition: left .85s ease-in-out;
 }
+.pig { display: block; transform: scaleX(-1); /* l'emoji guarda a sinistra */ }
 .pig--running { animation: pig-gallop .22s ease-in-out infinite alternate; }
 @keyframes pig-gallop {
   from { transform: scaleX(-1) translateY(1px) rotate(-8deg); }
@@ -71,6 +72,180 @@
 }
 .lane--dead .lane-label strong { text-decoration: line-through; }
 .lane--dead .lane-ground { background: #4c1717; }
+
+/* ── Eventi sulla pista: 1,3 s, l'oggetto colpisce a .45 s ── */
+.track--event .pig-spot { transition: left .45s .45s ease-out; }
+.fx { position: absolute; left: 0; top: 0; z-index: 2; width: 30px; pointer-events: none; animation: 1.3s both; }
+.fx--drink   { animation-name: fx-pour; }
+.fx--give    { animation-name: fx-raise; }
+.fx--boost   { animation-name: fx-puff; }
+.fx--slip    { animation-name: fx-drop; }
+.fx--death   { animation-name: fx-drop; }
+.fx--dope    { animation-name: fx-jab; }
+.fx--revenge { animation-name: fx-haunt; }
+@keyframes fx-pour {
+  0%   { opacity: 0; transform: translateY(-70px); }
+  10%  { opacity: 1; }
+  35%  { transform: translateY(-16px); }
+  50%, 85% { opacity: 1; transform: translate(6px, -20px) rotate(-120deg); }
+  100% { opacity: 0; transform: translate(6px, -20px) rotate(-120deg); }
+}
+@keyframes fx-raise {
+  0%   { opacity: 0; transform: translateY(0) scale(.3); }
+  35%  { opacity: 1; transform: translateY(-26px) scale(1.3); }
+  55%  { transform: translateY(-20px) rotate(-20deg); }
+  75%  { transform: translateY(-26px) rotate(20deg); }
+  100% { opacity: 1; transform: translateY(-22px); }
+}
+@keyframes fx-puff {
+  0%, 30% { opacity: 0; transform: translateX(-14px) scale(.4); }
+  45%  { opacity: 1; transform: translateX(-26px) scale(1.3); }
+  100% { opacity: 0; transform: translateX(-60px) scale(.8); }
+}
+@keyframes fx-drop {
+  0%   { opacity: 0; transform: translateY(-70px) rotate(-180deg); }
+  10%  { opacity: 1; }
+  35%  { transform: translateY(2px); }
+  45%  { transform: translateY(-10px); }
+  55%, 80% { opacity: 1; transform: translateY(2px); }
+  100% { opacity: 0; transform: translateY(2px); }
+}
+@keyframes fx-jab {
+  0%   { opacity: 0; transform: translate(-50px, -50px); }
+  15%  { opacity: 1; }
+  35%, 50% { opacity: 1; transform: translate(-8px, -8px); }
+  70%, 100% { opacity: 0; transform: translate(-30px, -30px); }
+}
+@keyframes fx-haunt {
+  0%   { opacity: 0; transform: translate(80px, -40px) scale(.6); }
+  35%  { opacity: 1; transform: translate(10px, -4px) scale(1.5); }
+  60%  { opacity: 1; transform: translate(4px, -10px) scale(1.5); }
+  100% { opacity: 0; transform: translate(-20px, -60px) scale(.8); }
+}
+
+.fx--bomb     { animation-name: fx-blast; }
+.fx--police   { animation-name: fx-chase; }
+.fx--shot     { animation-name: fx-shoot; }
+.fx--released { animation-name: fx-siren; }
+.fx--joint, .fx--stoned { animation-name: fx-smoke; }
+.fx--munchies { animation-name: fx-eaten; }
+.fx--ufo      { animation-name: fx-hover; }
+.fx--portal   { animation-name: fx-vortex; }
+.fx--love     { animation-name: fx-heart; }
+.fx--joint::after { content: '☁️'; position: absolute; left: -6px; top: -4px; animation: fx-smoke 1.3s both; }
+@keyframes fx-blast {
+  0%, 20% { opacity: 0; transform: scale(.2); }
+  35%  { opacity: 1; transform: scale(3); }
+  55%  { opacity: 1; transform: scale(2.2) rotate(30deg); }
+  100% { opacity: 0; transform: scale(3.4); }
+}
+@keyframes fx-chase {
+  0%   { opacity: 1; transform: translateX(170px); }
+  45%  { transform: translateX(22px) rotate(8deg); }
+  55%  { transform: translateX(26px); }
+  100% { opacity: 1; transform: translateX(26px); }
+}
+@keyframes fx-shoot {
+  0%   { opacity: 0; transform: translateX(44px); }
+  15%, 32% { opacity: 1; transform: translateX(28px); }
+  37%  { transform: translateX(38px) rotate(30deg); }
+  45%  { transform: translateX(28px); }
+  50%  { transform: translateX(38px) rotate(30deg); }
+  58%, 80% { opacity: 1; transform: translateX(28px); }
+  100% { opacity: 0; transform: translateX(44px); }
+}
+@keyframes fx-siren {
+  0%, 40%, 80% { opacity: 1; transform: translateY(-20px) scale(1.2); }
+  20%, 60% { opacity: .2; transform: translateY(-20px); }
+  100% { opacity: 0; transform: translateY(-34px); }
+}
+@keyframes fx-smoke {
+  0%   { opacity: 0; transform: translate(-10px, 4px) scale(.5); }
+  30%  { opacity: 1; transform: translate(-12px, -4px) scale(.7); }
+  100% { opacity: 0; transform: translate(-20px, -38px) scale(1.5); }
+}
+@keyframes fx-eaten {
+  0%   { opacity: 0; transform: translateX(80px) rotate(180deg); }
+  15%  { opacity: 1; }
+  40%  { opacity: 1; transform: translateX(14px); }
+  55%, 100% { opacity: 0; transform: scale(.2); }
+}
+@keyframes fx-hover {
+  0%   { opacity: 0; transform: translate(-60px, -70px); }
+  20%, 80% { opacity: 1; transform: translateY(-34px) scale(1.4); }
+  100% { opacity: 0; transform: translate(60px, -80px); }
+}
+@keyframes fx-vortex {
+  0%   { opacity: 0; transform: scale(.2); }
+  30%, 75% { opacity: 1; transform: scale(1.7) rotate(-540deg); }
+  100% { opacity: 0; transform: scale(.2) rotate(-1080deg); }
+}
+@keyframes fx-heart {
+  0%   { opacity: 0; transform: translateY(0) scale(.3); }
+  25%, 65% { opacity: 1; transform: translateY(-18px) scale(1.5); }
+  45%  { transform: translateY(-18px) scale(1.1); }
+  100% { opacity: 0; transform: translateY(-46px); }
+}
+.fx--mushroom, .fx--flipped { animation-name: fx-vortex; }
+.fx--fight, .fx--beaten { animation-name: fx-punch; }
+.fx--toast { animation-name: fx-raise; }
+.fx--star, .fx--mutant { animation-name: fx-heart; }
+.fx--nuked { animation-name: fx-burn; }
+.fx--washed { animation-name: fx-wash; }
+.fx--zombie { animation-name: fx-hover; }
+@keyframes fx-punch {
+  0%, 24%, 48%, 72% { opacity: 1; transform: translateX(36px); }
+  12%, 36%, 60% { opacity: 1; transform: translateX(10px) scale(1.4); }
+  100% { opacity: 0; transform: translateX(36px); }
+}
+@keyframes fx-burn {
+  0% { opacity: 1; transform: scale(1.6); }
+  25%, 75% { transform: scale(1.4) translateY(-3px); }
+  50% { opacity: 1; transform: scale(1.8); }
+  100% { opacity: .9; transform: scale(1.5); }
+}
+@keyframes fx-wash { 0% { opacity: 1; transform: translateX(110px) scale(1.4); } 100% { opacity: 0; transform: translateX(-60px) scale(1.4); } }
+
+/* I segni che restano. I colori partono dal rosa dell'emoji */
+.pig--mutant { filter: hue-rotate(115deg) saturate(3) drop-shadow(0 0 5px #4ade80); }
+.pig--zombie { filter: grayscale(.85) brightness(.8) drop-shadow(0 0 4px #a3a3a3); }
+.pig--zombie.pig--mutant { filter: hue-rotate(115deg) saturate(1.5) brightness(.7) drop-shadow(0 0 5px #4ade80); }
+.pig--star { filter: drop-shadow(0 0 4px #fbbf24) drop-shadow(0 0 4px #fbbf24); }
+.pig--star.pig--mutant { filter: hue-rotate(115deg) saturate(3) drop-shadow(0 0 5px #fbbf24); }
+
+.pig-state { position: absolute; left: 24px; top: -2px; font-size: 18px; }
+.track--quake { animation: track-quake .09s .4s 6 alternate; }
+@keyframes track-quake { from { transform: translate(-4px, 2px); } to { transform: translate(4px, -3px); } }
+
+/* La reazione del maiale */
+.pig--bomb { animation: pig-blast .8s .4s ease-out; }
+.pig--shot { animation: pig-shot .5s .45s ease-in both; }
+.pig--police { animation: pig-panic .12s 5 .5s alternate; }
+.pig--joint, .pig--stoned { animation: pig-chill 1.3s ease-in-out; }
+.pig--beaten, .pig--washed { animation: pig-spin .5s .45s ease-out; }
+.pig--nuked { animation: pig-panic .12s 10 alternate; }
+.pig--fight { animation: pig-panic .15s 7 alternate; }
+.pig--mushroom { animation: pig-trip 1.3s; }
+@keyframes pig-trip { 25% { filter: hue-rotate(120deg) saturate(3); scale: 1.3 .8; } 50% { filter: hue-rotate(240deg) saturate(3); scale: .8 1.3; } 75% { filter: hue-rotate(360deg) saturate(3); scale: 1.3 .8; } }
+.pig--love, .pig--toast { animation: pig-tipsy .8s .2s ease-in-out; }
+.pig--ufo, .pig--portal, .pig--flipped { animation: pig-warp 1.3s; }
+@keyframes pig-blast { 40% { translate: 0 -60px; rotate: 360deg; } to { rotate: 720deg; } }
+@keyframes pig-shot  { to { rotate: 180deg; translate: 0 2px; } }
+@keyframes pig-chill { 30%, 80% { rotate: 14deg; translate: 0 3px; } }
+@keyframes pig-warp {
+  35%, 70% { opacity: 0; translate: 0 -34px; scale: .1; rotate: 360deg; }
+}
+.pig--drink { animation: pig-tipsy .8s .45s ease-in-out; }
+.pig--slip, .pig--revenge { animation: pig-spin .5s .45s ease-out; }
+.pig--boost, .pig--dope, .pig--munchies { animation: pig-dash .5s .4s ease-out; }
+.pig--death { animation: pig-panic .12s 10 alternate; }
+@keyframes pig-tipsy { 20%, 60% { rotate: -22deg; } 40%, 80% { rotate: 22deg; } }
+@keyframes pig-spin  { to { rotate: -720deg; } }
+@keyframes pig-dash  { 40% { scale: 1.5 .75; } }
+@keyframes pig-panic { from { translate: -3px 0; } to { translate: 3px -3px; } }
+
+/* Birre lanciate: il volo lo calcola Throws.jsx */
+.throws span { position: absolute; left: 0; top: 0; z-index: 3; width: 30px; font-size: 24px; line-height: 34px; text-align: center; opacity: 0; pointer-events: none; }
 
 /* ── Doping e vendetta ───────────────────────────────────── */
 .powers { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
@@ -126,3 +301,57 @@
 @keyframes death-boom { from { opacity: 1; transform: scale(.4); } to { opacity: 0; transform: scale(2.4); } }
 @keyframes death-splat { from { opacity: 1; transform: scale(.2); } to { opacity: .85; transform: none; } }
 @keyframes death-land { from { opacity: 0; transform: translateY(-40px) rotate(-90deg); } to { opacity: 1; transform: none; } }
+
+/* ── Catastrofi a tutto schermo: 2,4 s ───────────────────── */
+.disaster {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-effect);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  pointer-events: none;
+  animation: disaster-veil 2.4s both;
+}
+.disaster > * { position: absolute; }
+.disaster-title {
+  top: 12%;
+  padding: 0 16px;
+  font-size: 2rem;
+  font-weight: 900;
+  line-height: 1.1;
+  text-align: center;
+  text-transform: uppercase;
+  text-shadow: 0 0 16px #000, 0 2px 4px #000;
+  z-index: 2;
+  animation: pop-in .4s both;
+}
+@keyframes disaster-veil { 0% { background: transparent; } 15%, 85% { background: rgb(0 0 0 / .65); opacity: 1; } 100% { background: transparent; opacity: 0; } }
+
+.disaster-bomb { font-size: 5rem; animation: nuke-fall .9s ease-in both; }
+.disaster-flash { inset: 0; background: #fff; opacity: 0; animation: nuke-flash 1.2s .85s both; }
+.disaster-cloud { font-size: 15rem; line-height: 1; opacity: 0; filter: sepia(1) saturate(4) brightness(1.1); animation: nuke-cloud 1.4s 1s ease-out both; }
+@keyframes nuke-fall { from { transform: translateY(-90vh) rotate(-40deg); } 98% { opacity: 1; } to { opacity: 0; } }
+@keyframes nuke-flash { 0% { opacity: 0; } 10%, 30% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes nuke-cloud { from { opacity: 0; transform: translateY(140px) scale(.2); } 30% { opacity: 1; } to { opacity: 1; transform: scale(1.2); } }
+
+.disaster-wave {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 115%;
+  background: linear-gradient(#fff7ed 0 5%, #fbbf24 8%, #b45309);
+  font-size: 3.5rem;
+  line-height: 0;
+  text-align: center;
+  white-space: nowrap;
+  animation: wave-rise 2.4s ease-in-out both;
+}
+@keyframes wave-rise { from, to { transform: translateY(105%); } 45%, 60% { transform: translateY(18%); } }
+
+.disaster-icon { font-size: 9rem; line-height: 1; }
+.disaster--zombie .disaster-icon { animation: zombie-rise 1.8s ease-out both; }
+.disaster--flip .disaster-icon { animation: flip-spin 2s ease-in-out both; }
+@keyframes zombie-rise { from { transform: translateY(70vh); } 60% { transform: translateY(0) rotate(-12deg); } 80% { transform: rotate(12deg); } }
+@keyframes flip-spin { from { transform: scale(.3); } 60%, to { transform: scale(1.1) rotate(900deg); } }

@@ -15,15 +15,34 @@ Stato: **sviluppato** in `src/games/signor-maiale`, con vendetta e doping.
 
 ## Eventi
 
-A ogni giro ogni maiale ha il 35% di probabilità di un evento:
+A ogni giro ogni maiale ha il 45% di probabilità di un evento:
 
 | Evento | Quota | Effetto |
 |---|---|---|
-| 🍺 Bevi tu | 34% | Beve 1 sorso chi lo ha scelto |
-| 👉 Offri tu | 25,5% | Chi lo ha scelto fa bere 1 sorso a un altro |
-| 💀 Morte | 15% | Il maiale muore e chi lo ha scelto perde |
-| 💨 Turbo | 12,75% | Avanza di altre 2 caselle |
-| 🍌 Scivolone | 12,75% | Torna indietro di 2 caselle |
+| 🍺 Bevi tu | 18% | Beve 1 sorso chi lo ha scelto |
+| 👉 Offri tu | 14% | Chi lo ha scelto fa bere 1 sorso a un altro |
+| 💀 Morte | 10% | Il maiale muore e chi lo ha scelto perde |
+| 💨 Turbo | 7% | Avanza di altre 2 caselle |
+| 🍌 Scivolone | 7% | Torna indietro di 2 caselle |
+| 🧨 Petardo | 7% | Vola avanti di 4, ma chi lo ha scelto beve 1 sorso |
+| 🚓 Polizia | 7% | Fermo un giro, poi rilasciato o (1 su 3) ucciso |
+| 🚬 Canna | 6% | Fermo un giro, poi fame chimica: 2 caselle in più |
+| 🍄 Fungo | 5% | Si sposta a caso, da 3 caselle indietro a 3 avanti |
+| 🥊 Rissa | 5% | Chi vince avanza di 1, chi perde arretra di 3 e beve |
+| 🛸 UFO | 4% | Riappare in una casella a caso |
+| 🌀 Portale | 3% | Si scambia di posto con un altro |
+| 💘 Amore | 3% | Beve 1 sorso chi ha scelto uno dei due innamorati |
+| 🥂 Brindisi | 2,5% | Beve 1 sorso chi ha il maiale ancora vivo |
+| ⭐ Stella | 1,5% | Il maiale non può più morire |
+
+Dal terzo giro, l'8% dei giri è una **catastrofe** al posto della corsa:
+
+| Catastrofe | Effetto |
+|---|---|
+| ☢️ Atomica | Ogni maiale muore 3 volte su 4, ne resta almeno uno. I superstiti sono verdi e fanno 1 casella in più a giro. Una sola per corsa |
+| 🌊 Tsunami di birra | Tutti indietro di 3 e bevono tutti 1 sorso |
+| 🧟 Zombie | Un maiale morto torna in corsa |
+| 🙃 Mondo al contrario | Il primo diventa ultimo e l'ultimo primo |
 
 - Nei primi 2 giri non muore nessuno, e l'ultimo maiale vivo non può morire:
   in quei casi l'evento diventa "Bevi tu".
@@ -40,7 +59,8 @@ A ogni giro ogni maiale ha il 35% di probabilità di un evento:
 ## Morti violente (da cartone animato)
 
 Tritacarne · pianoforte · trattore · fulmine · alieni · mina · macellaio ·
-griglia. Sulla pista resta quel che avanza: salsicce, pancetta o bistecca.
+griglia · T-Rex · squalo · gabinetto · missile, più lo sparo della polizia.
+Sulla pista resta quel che avanza: salsicce, pancetta o bistecca.
 
 ## I maiali
 
@@ -49,16 +69,15 @@ Solo estetica: le probabilità sono uguali per tutti.
 Porkasio · Sir Prosciutto · Peppa Tosta · Lardo di Vinci · Usain Bacon ·
 Salsiccio · Cotenna Turner · Mortadello
 
-## Numeri della simulazione (40.000 corse per caso)
+## Numeri della simulazione (20.000 corse per caso)
 
-| Maiali | Giri | Morti per corsa | Corse con almeno un morto |
-|---|---|---|---|
-| 4 | 9,1 | 1,2 | 75% |
-| 6 | 8,7 | 1,7 | 86% |
-| 8 | 8,5 | 2,3 | 92% |
+Un giocatore per maiale, senza contare i poteri:
 
-In una corsa ogni maiale fa bere il suo giocatore circa 1 volta e gli fa
-offrire da bere circa 0,7 volte, senza contare le penalità finali.
+| Maiali | Giri | Morti a fine corsa | Corse con almeno un morto | Sorsi a testa | Corse con catastrofe | Con atomica |
+|---|---|---|---|---|---|---|
+| 4 | 9,1 | 1,2 | 71% | 3,7 | 40% | 15% |
+| 6 | 8,5 | 1,8 | 80% | 3,5 | 38% | 14% |
+| 8 | 8,0 | 2,3 | 85% | 3,4 | 36% | 13% |
 
 ## Poteri, una volta per corsa
 

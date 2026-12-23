@@ -4,48 +4,79 @@ import { uniqueNames } from '../../../utils/players';
 import { load } from '../../../utils/storage';
 import * as engine from '../utils/engine';
 
-export const MOVE_MS = 900; // durata della corsa sulla pista, vedi .pig nel CSS
+// Durata delle animazioni, vedi signor-maiale.css e Throws.jsx
+const RUN_MS = 900;
+const DISASTER_MS = 2400;
+const EVENT_MS = 1300;
+const THROW_MS = 1000;
 
 const SETUP = { screen: 'setup', playerNames: ['', ''], pigCount: 4 };
+const STILL = { phase: null, throws: [] };
+
+// Un randagio che fa bere tutti lancia una birra a ogni maiale scelto
+function strayThrows({ log, players }) {
+  const targets = new Set(players.map((p) => p.pig));
+  const stray = log.find((l) => l.type === 'drink' && !targets.has(l.pig));
+  return stray ? [...targets].map((to) => ({ from: stray.pig, to })) : [];
+}
 
 export function useMaialeGame() {
   const [game, setGame] = useState(() => load('maiale') || SETUP);
-  const [moving, setMoving] = useState(false); // i maiali corrono: finestre e morti aspettano
+  // Il risultato è già deciso e salvato: l'animazione lo mostra, le finestre aspettano
+  const [animation, setAnimation] = useState(STILL);
   const timer = useRef(null);
 
   useEffect(() => () => clearTimeout(timer.current), []);
   useAutosave('maiale', game, { playing: game.screen !== 'setup' });
 
-  const animate = () => {
+  // steps: [{ phase, throws, ms }], uno dopo l'altro
+  const animate = ([step, ...rest]) => {
     clearTimeout(timer.current);
-    setMoving(true);
-    timer.current = setTimeout(() => setMoving(false), MOVE_MS);
-  };
-  const stop = () => {
-    clearTimeout(timer.current);
-    setMoving(false);
+    if (!step) {
+      setAnimation(STILL);
+      return;
+    }
+    setAnimation({ phase: step.phase, throws: step.throws ?? [] });
+    timer.current = setTimeout(() => animate(rest), step.ms);
   };
 
   const run = () => {
-    if (moving || !engine.canAct(game)) return;
-    setGame(engine.runRound(game));
-    animate();
+    if (animation.phase || !engine.canAct(game)) return;
+    const next = engine.playRound(game);
+    setGame(next);
+    const steps = [next.disaster ? { phase: 'disaster', ms: DISASTER_MS } : { phase: 'run', ms: RUN_MS }];
+    if (next.log.length > 0) steps.push({ phase: 'event', throws: strayThrows(next), ms: EVENT_MS });
+    animate(steps);
+  };
+
+  const giveSip = (to) => {
+    const next = engine.giveSip(game, to);
+    if (animation.phase || next === game) return;
+    setGame(next);
+    const { from } = game.queue[0];
+    animate([{ phase: 'throw', throws: [{ from: game.players[from].pig, to: game.players[to].pig }], ms: THROW_MS }]);
+  };
+
+  const playPower = (next) => {
+    if (animation.phase || next === game) return;
+    setGame(next);
+    animate([{ phase: 'event', ms: EVENT_MS }]);
   };
 
   return {
     game,
-    moving,
+    ...animation,
     setPlayerNames: (playerNames) => setGame((g) => ({ ...g, playerNames })),
     setPigCount: (pigCount) => setGame((g) => ({ ...g, pigCount })),
     // Anche per la rivincita: si riscelgono i maiali
-    startGame: () => { stop(); setGame((g) => engine.newRace({ ...g, playerNames: uniqueNames(g.playerNames) })); },
-    resetGame: () => { stop(); setGame(({ playerNames, pigCount }) => ({ ...SETUP, playerNames, pigCount })); },
+    startGame: () => { animate([]); setGame((g) => engine.newRace({ ...g, playerNames: uniqueNames(g.playerNames) })); },
+    resetGame: () => { animate([]); setGame(({ playerNames, pigCount }) => ({ ...SETUP, playerNames, pigCount })); },
     pickPig: (pig) => setGame((g) => engine.pickPig(g, pig)),
     undoPick: () => setGame(engine.undoPick),
     run,
     closePopup: () => setGame(engine.closePopup),
-    giveSip: (to) => setGame((g) => engine.giveSip(g, to)),
-    dope: (player) => setGame((g) => engine.dope(g, player)),
-    avenge: (player, pig) => setGame((g) => engine.avenge(g, player, pig)),
+    giveSip,
+    dope: (player) => playPower(engine.dope(game, player)),
+    avenge: (player, pig) => playPower(engine.avenge(game, player, pig)),
   };
 }
