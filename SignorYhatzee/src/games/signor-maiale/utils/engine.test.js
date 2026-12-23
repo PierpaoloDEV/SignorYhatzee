@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { NUKE_DEATH, POLICE_DEATH } from '../constants';
+import { NUKE_DEATH, PIGS, POLICE_DEATH } from '../constants';
 import {
   FINISH, avenge, canAvenge, canDope, closePopup, dope, giveSip, isAlive, newRace, ownersOf, pickPig, playRound, ranking, runDisaster, runRound,
   undoPick,
@@ -15,6 +15,17 @@ const put = (game, pig, patch) => ({ ...game, pigs: game.pigs.map((p, i) => (i =
 const drunk = (game) => game.players.map((p) => p.drunk);
 
 describe('scelta dei maiali', () => {
+  it('sotto i 9 i maiali in gara sono estratti a caso, senza doppioni', () => {
+    const seen = new Set();
+    for (let i = 0; i < 200; i++) {
+      const ids = newRace({ playerNames: NAMES, pigCount: 4 }).pigs.map((p) => p.id);
+      expect(new Set(ids).size).toBe(4);
+      ids.forEach((id) => seen.add(id));
+    }
+    expect(seen.size).toBe(PIGS.length);
+    expect(newRace({ playerNames: NAMES, pigCount: 9 }).pigs.map((p) => p.id)).toEqual(PIGS.map((_, i) => i));
+  });
+
   it('parte solo quando hanno scelto tutti e si può condividere un maiale', () => {
     let game = newRace({ playerNames: ['Ada', 'Bob'], pigCount: 4 });
     game = pickPig(game, 2);
@@ -171,7 +182,7 @@ describe('catastrofi', () => {
 
 describe('arrivo', () => {
   it('vince chi va più lontano e distribuisce 3 sorsi', () => {
-    let game = put(put(start(), 0, { pos: 19 }), 1, { pos: 19 });
+    let game = put(put(start(), 0, { pos: FINISH - 1 }), 1, { pos: FINISH - 1 });
     game = runRound(game, seq(0, 0.99, ...QUIET, ...QUIET));
     expect(game.winners).toEqual([1]);
     for (const to of [0, 0, 2]) {
@@ -184,12 +195,12 @@ describe('arrivo', () => {
   });
 
   it('a pari distanza vincono insieme', () => {
-    const game = runRound(put(put(start(), 0, { pos: 19 }), 1, { pos: 19 }), seq(0, 0, ...QUIET, ...QUIET));
+    const game = runRound(put(put(start(), 0, { pos: FINISH - 1 }), 1, { pos: FINISH - 1 }), seq(0, 0, ...QUIET, ...QUIET));
     expect(game.winners).toEqual([0, 1]);
   });
 
   it('se vince un randagio bevono tutti', () => {
-    const game = runRound(put(start(), 3, { pos: 19 }), seq(...QUIET, ...QUIET, ...QUIET, 0));
+    const game = runRound(put(start(), 3, { pos: FINISH - 1 }), seq(...QUIET, ...QUIET, ...QUIET, 0));
     expect(drunk(game)).toEqual([1, 1, 1]);
     expect(closePopup(game).screen).toBe('over');
   });
@@ -197,7 +208,7 @@ describe('arrivo', () => {
 
 describe('doping e vendetta', () => {
   it('il doping costa un sorso, vale una volta e non fa vincere', () => {
-    const game = dope(put(start(), 0, { pos: 18 }), 0);
+    const game = dope(put(start(), 0, { pos: FINISH - 2 }), 0);
     expect(game.pigs[0].pos).toBe(FINISH - 1);
     expect(drunk(game)).toEqual([1, 0, 0]);
     expect(canDope(game, 0)).toBe(false);
@@ -217,7 +228,7 @@ it('ogni corsa casuale finisce, con sorsi coerenti', () => {
   const pick = (n) => Math.floor(Math.random() * n);
   for (let i = 0; i < 2000; i++) {
     const count = 2 + pick(9);
-    const pigCount = 4 + pick(5);
+    const pigCount = 4 + pick(6);
     let game = newRace({ playerNames: Array.from({ length: count }, (_, j) => `G${j}`), pigCount });
     while (game.screen === 'pick') game = pickPig(game, pick(pigCount));
     for (let step = 0; game.screen !== 'over'; step++) {

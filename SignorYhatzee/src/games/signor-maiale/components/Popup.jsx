@@ -1,12 +1,12 @@
 import EventModal from '../../../components/EventModal';
 import Modal from '../../../components/Modal';
-import { DEATHS, DISASTERS, PIGS } from '../constants';
-import { DEATH_SIPS, ownersOf } from '../utils/engine';
+import { DEATHS, DISASTERS } from '../constants';
+import { DEATH_SIPS, ownersOf, pigOf } from '../utils/engine';
 
 const names = (game, indexes) => indexes.map((i) => game.players[i].name).join(', ');
 
 function DeathPopup({ game, pig, onClose }) {
-  const { name, color } = PIGS[pig];
+  const { name, color } = pigOf(game, pig);
   const { motion, weapon, remains, title, text } = DEATHS[game.pigs[pig].death];
   const owners = ownersOf(game, pig);
 
@@ -45,7 +45,7 @@ const SipList = ({ game, sips }) => (
 
 function DisasterPopup({ game, popup, onClose }) {
   const { icon, title, text } = DISASTERS[popup.kind];
-  const pigs = (type) => game.log.filter((l) => l.type === type).map((l) => PIGS[l.pig].name).join(', ');
+  const pigs = (type) => game.log.filter((l) => l.type === type).map((l) => pigOf(game, l.pig).name).join(', ');
 
   return (
     <EventModal
@@ -92,7 +92,7 @@ export default function Popup({ state }) {
       <EventModal
         icon="🐗"
         label="Randagio"
-        title={`Vince ${game.winners.map((w) => PIGS[w].name).join(' e ')}!`}
+        title={`Vince ${game.winners.map((w) => pigOf(game, w).name).join(' e ')}!`}
         text="Non lo aveva scelto nessuno: bevono tutti 1 sorso."
         onClose={closePopup}
       />

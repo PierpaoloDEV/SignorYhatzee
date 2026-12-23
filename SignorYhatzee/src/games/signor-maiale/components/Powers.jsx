@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import ConfirmModal from '../../../components/ConfirmModal';
 import Modal from '../../../components/Modal';
-import { PIGS } from '../constants';
-import { SHIFT, canAvenge, canDope, isAlive, isDying } from '../utils/engine';
+import { SHIFT, canAvenge, canDope, isAlive, isDying, pigOf } from '../utils/engine';
 
 // Doping (maiale vivo) e vendetta (maiale morto), una volta per corsa ciascuno.
 export default function Powers({ state }) {
@@ -20,7 +19,7 @@ export default function Powers({ state }) {
             <button
               key={p.name}
               className="power"
-              style={{ '--pig-color': PIGS[p.pig].color }}
+              style={{ '--pig-color': pigOf(game, p.pig).color }}
               disabled={phase !== null || !(canDope(game, i) || canAvenge(game, i))}
               aria-label={`${p.name}: ${alive ? 'doping' : 'vendetta'}`}
               onClick={() => setActive(i)}
@@ -34,7 +33,7 @@ export default function Powers({ state }) {
       {player && canDope(game, active) && (
         <ConfirmModal
           title={`💉 ${player.name}, doping?`}
-          text={`Bevi 1 sorso e ${PIGS[player.pig].name} avanza di ${SHIFT} caselle. Vale una volta per corsa.`}
+          text={`Bevi 1 sorso e ${pigOf(game, player.pig).name} avanza di ${SHIFT} caselle. Vale una volta per corsa.`}
           confirmLabel="Bevo!"
           onConfirm={() => { dope(active); close(); }}
           onCancel={close}
@@ -50,7 +49,7 @@ export default function Powers({ state }) {
           <p className="subtitle give-intro">Chi fai scivolare di {SHIFT} caselle? Vale una volta per corsa.</p>
           <div className="give-grid">
             {game.pigs.map((pig, i) => isAlive(pig) && (
-              <button key={i} className="btn btn-outline" onClick={() => { avenge(active, i); close(); }}>{PIGS[i].name}</button>
+              <button key={i} className="btn btn-outline" onClick={() => { avenge(active, i); close(); }}>{pigOf(game, i).name}</button>
             ))}
           </div>
         </Modal>

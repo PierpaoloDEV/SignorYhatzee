@@ -8,6 +8,7 @@ import * as engine from '../utils/engine';
 const RUN_MS = 900;
 const DISASTER_MS = 2400;
 const EVENT_MS = 1300;
+const DEATH_MS = 2000; // le morti hanno una scena più lunga
 const THROW_MS = 1000;
 
 const SETUP = { screen: 'setup', playerNames: ['', ''], pigCount: 4 };
@@ -45,7 +46,8 @@ export function useMaialeGame() {
     const next = engine.playRound(game);
     setGame(next);
     const steps = [next.disaster ? { phase: 'disaster', ms: DISASTER_MS } : { phase: 'run', ms: RUN_MS }];
-    if (next.log.length > 0) steps.push({ phase: 'event', throws: strayThrows(next), ms: EVENT_MS });
+    const deadly = !next.disaster && next.log.some((l) => l.type === 'death');
+    if (next.log.length > 0) steps.push({ phase: 'event', throws: strayThrows(next), ms: deadly ? DEATH_MS : EVENT_MS });
     animate(steps);
   };
 

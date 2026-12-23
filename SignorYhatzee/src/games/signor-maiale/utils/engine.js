@@ -1,7 +1,7 @@
 // Regole della corsa, senza grafica. Ogni funzione restituisce una nuova partita.
-import { NUKE_DEATH, POLICE_DEATH, RANDOM_DEATHS } from '../constants';
+import { NUKE_DEATH, PIGS, POLICE_DEATH, RANDOM_DEATHS } from '../constants';
 
-export const FINISH = 20;
+export const FINISH = 30;
 export const DEATH_SIPS = 3;
 export const WIN_SIPS = 3;
 export const SHIFT = 2; // caselle di turbo, scivolone, doping e vendetta
@@ -37,18 +37,27 @@ export const isAlive = (pig) => pig.death === null;
 // Morto in questo giro, ma sulla pista non si è ancora visto
 export const isDying = (game, pig, phase) =>
   ['run', 'disaster', 'event'].includes(phase) && game.log.some((l) => l.pig === pig && l.type === 'death');
+// Nome e colore. Senza id sono corse salvate prima dell'estrazione
+export const pigOf = (game, pig) => PIGS[game.pigs[pig].id ?? pig];
 export const ownersOf = (game, pig) => game.players.flatMap((p, i) => (p.pig === pig ? [i] : []));
 export const pickingPlayer = (game) => game.players.findIndex((p) => p.pig === null);
 export const canAct = (game) => game.screen === 'race' && game.queue.length === 0;
 
-export function newRace({ playerNames, pigCount }) {
+// Quali maiali corrono, a caso ma nell'ordine dell'elenco
+function drawPigs(count, random) {
+  const ids = PIGS.map((_, i) => i);
+  while (ids.length > count) ids.splice(Math.floor(random() * ids.length), 1);
+  return ids;
+}
+
+export function newRace({ playerNames, pigCount }, random = Math.random) {
   return {
     screen: 'pick',
     playerNames,
     pigCount,
     // doped e avenged: doping e vendetta valgono una volta per corsa
     players: playerNames.map((name) => ({ name, pig: null, doped: false, avenged: false, drunk: 0, given: 0 })),
-    pigs: Array.from({ length: pigCount }, () => ({ pos: 0, death: null, deathRound: null, state: null, mutant: false, zombie: false, star: false })),
+    pigs: drawPigs(pigCount, random).map((id) => ({ id, pos: 0, death: null, deathRound: null, state: null, mutant: false, zombie: false, star: false })),
     round: 0,
     disaster: null, // catastrofe dell'ultimo giro
     nuked: false, // al massimo un'atomica per corsa

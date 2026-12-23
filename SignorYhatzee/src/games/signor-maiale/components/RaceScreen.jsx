@@ -1,14 +1,14 @@
 import GameHeader from '../../../components/GameHeader';
 import InfoButton from '../../../components/InfoButton';
 import InfoList from '../../../components/InfoList';
-import { canAct } from '../utils/engine';
+import { FINISH, canAct } from '../utils/engine';
 import Disaster from './Disaster';
 import Popup from './Popup';
 import Powers from './Powers';
 import Track from './Track';
 
 const RULES = [
-  { title: '🏁 La corsa', text: 'A ogni giro i maiali avanzano da 1 a 3 caselle. Vince il primo alla 20; se arrivano insieme, chi è andato più lontano.' },
+  { title: '🏁 La corsa', text: `A ogni giro i maiali avanzano da 1 a 3 caselle. Vince il primo alla ${FINISH}; se arrivano insieme, chi è andato più lontano.` },
   { title: '🍺 Bevi', text: 'Beve 1 sorso chi ha scelto quel maiale.' },
   { title: '👉 Fai bere', text: 'Chi ha scelto quel maiale fa bere 1 sorso a un altro.' },
   { title: '💨 Turbo e 🍌 scivolone', text: 'Avanti o indietro di 2 caselle.' },
