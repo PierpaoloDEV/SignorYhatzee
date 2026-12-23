@@ -1,4 +1,5 @@
 import { memo, useRef, useState } from 'react';
+import ConfirmModal from '../../../components/ConfirmModal';
 import EventModal from '../../../components/EventModal';
 import GameHeader from '../../../components/GameHeader';
 import TurnBanner from '../../../components/TurnBanner';
@@ -50,6 +51,7 @@ export default function WheelScreen({ state, onExit }) {
   } = state;
   const { name, color } = players[currentPlayerIndex];
   const swipeStart = useRef(null);
+  const [leaving, setLeaving] = useState(false);
 
   const handlePointerUp = (e) => {
     if (swipeStart.current !== null && Math.abs(e.clientX - swipeStart.current) > SWIPE_PX) spinWheel();
@@ -58,7 +60,7 @@ export default function WheelScreen({ state, onExit }) {
 
   return (
     <div className="app app--wide">
-      <GameHeader game="wheel" onBack={onExit} onNewGame={resetGame}>
+      <GameHeader game="wheel" onBack={() => setLeaving(true)} onNewGame={resetGame}>
         <RulesInfo state={state} />
       </GameHeader>
 
@@ -85,6 +87,16 @@ export default function WheelScreen({ state, onExit }) {
       </main>
 
       {eventModalOpen && activeResult && <ResultModal result={activeResult} onClose={closeEventModal} />}
+
+      {leaving && (
+        <ConfirmModal
+          title="Uscire dal gioco?"
+          text="La partita resta salvata: potrai riprenderla dalla home."
+          confirmLabel="Esci"
+          onConfirm={onExit}
+          onCancel={() => setLeaving(false)}
+        />
+      )}
     </div>
   );
 }
