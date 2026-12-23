@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { useAutosave } from '../../../hooks/useAutosave';
-import { load } from '../../../utils/storage';
+import { useAutosave, useSaved } from '../../../hooks/useAutosave';
 import { uniqueNames } from '../../../utils/players';
+import { useSober } from '../../../utils/sober';
+import { optionsFor } from '../options';
 
 const MAX_PLAYERS = 8;
 const MIN_PLAYERS = 2;
@@ -16,38 +17,8 @@ const SPIN_CARDS = 65; // carte che scorrono a ogni giro
 const UNTIL_NEXT_TURN = ['twin', 'zen', 'foreigner', 'pasta'];
 const SINGLE_PLAYER_EFFECTS = ['snake', 'thumb'];
 
-const BASE_WHEEL_OPTIONS = [
-  { label: 'Bevi 1', color: '#ff4d4d', icon: '🍺', text: 'Bevi 1 sorso!' },
-  { label: 'Bevi 2', color: '#ff9933', icon: '🍻', text: 'Bevi 2 sorsi!' },
-  { label: 'Bevi 3', color: '#ffcc00', icon: '🥃', text: 'Bevi 3 sorsi!' },
-  { label: 'Dai 1', color: '#33cc33', icon: '🎯', text: 'Distribuisci 1 sorso!' },
-  { label: 'Dai 2', color: '#3399ff', icon: '🏹', text: 'Distribuisci 2 sorsi!' },
-  { label: 'Dai 3', color: '#9933ff', icon: '🔫', text: 'Distribuisci 3 sorsi!' },
-  { label: 'Sinistra', color: '#ff66b2', icon: '👈', text: 'Beve il giocatore alla tua sinistra!' },
-  { label: 'Destra', color: '#00cccc', icon: '👉', text: 'Beve il giocatore alla tua destra!' },
-  { label: 'Occhi Serpente', color: '#8b0000', icon: '🐍', text: 'Adesso hai gli occhi di serpente. Se incroci lo sguardo con un partecipante, lui/lei deve bere. Dura finché non li riceve un altro.', type: 'snake' },
-  { label: 'Re del Pollice', color: '#b8860b', icon: '👍', text: 'Sei il re del pollice. Metti il pollice sul tavolo quando vuoi: l\'ultimo a farlo beve! Resti re finché non lo diventa un altro.', type: 'thumb' },
-  { label: 'Bomba', color: '#ff0000', icon: '💣', text: 'Tieni gli occhi chiusi mentre gli altri partecipanti si passano la bomba l\'un l\'altro. Urla \'BOMBA\' in qualsiasi momento per far esplodere la bomba. chi la stava tenendo in quel momento beve.' },
-  { label: 'Cambio Nome', color: '#8a2be2', icon: '📛', text: 'Scegli un nuovo nome. D\'ora in poi chiunque ti chiami col tuo vecchio nome deve bere (segnalo nelle regole extra, questo rimane attivo per tutta la partita e per tutti i giocatori a cui esce).', type: 'nameChange' },
-  { label: 'Categorie', color: '#ff1493', icon: '📝', text: 'Scegli una categoria, iniziando da te scegli un elemento di quella categoria e a turno continuate. il primo che sbaglia o ripete beve.' },
-  { label: 'Chi è più', color: '#00ff7f', icon: '👆', text: 'Di\' qualcosa che inizi con "chi è più". tutti i partecipanti devono indicare la persona che corrisponde di più alla domanda. chi ha più dita puntate beve.' },
-  { label: 'Gemelli', color: '#ff8c00', icon: '👯', text: 'Devi diventare il gemello del giocatore dopo di te fino al tuo prossimo turno. Devi ripetere ogni singolo movimento che sta facendo. Bevi ogni volta che non ripeti un movimento (segnalo nel riepilogo e ricorda dura fino al prossimo turno del giocatore a cui è uscito).', type: 'twin' },
-  { label: 'Non ho mai', color: '#4b0082', icon: '🙅‍♂️', text: 'Di\' qualcosa che non hai mai fatto. Chi l\'ha fatto deve bere.' },
-  { label: 'Social', color: '#ff69b4', icon: '🥂', text: 'Brindisi collettivo! Bevono tutti.' },
-  { label: 'Vero o Falso', color: '#1e90ff', icon: '🎭', text: 'Di\' qualcosa, gli altri partecipanti devono indovinare se è vero o falso. Chi sbaglia beve.' },
-  { label: 'Zen', color: '#2e8b57', icon: '🧘', text: 'Tieni gli occhi chiusi fino al tuo prossimo turno. Devi bere ogni volta che li apri (segnalo nel riepilogo e ricorda: dura fino al tuo prossimo turno).', type: 'zen' },
-  { label: 'Testa o Croce', color: '#ffd700', icon: '💰', text: 'Lancia una moneta (o usa un\'app) e chiama testa o croce. Se sbagli bevi tu, se indovini bevono tutti gli altri!' },
-  { label: 'Swing', color: '#ff4500', icon: '💃', text: 'Fai un passo di danza o un gesto. A turno bisogna ripetere tutti i movimenti fatti dai giocatori precedenti e aggiungerne uno nuovo. Il primo che sbaglia o dimentica un movimento beve!' },
-  { label: 'Straniero', color: '#8b4513', icon: '🌎', text: 'Cambia lingua o accento fino al tuo prossimo turno. Se sbagli a parlare o te ne dimentichi, bevi!', type: 'foreigner' },
-  { label: 'Karaoke', color: '#ff69b4', icon: '🎤', text: 'Inizia a cantare una canzone. Gli altri devono cantare con te la stessa canzone. Chi non canta o non la conosce beve!' },
-  { label: 'Frase', color: '#00ced1', icon: '💬', text: 'Di\' una parola. Il prossimo deve aggiungere una parola per formare una frase, e così via. Il primo che non trova una parola valida beve!' },
-  { label: 'Buzz', color: '#ffff00', icon: '🐝', text: 'Scegli un numero e inizia a contare. Invece di dire il numero 4 (o numeri che lo contengono) bisogna dire "BUZZ". Chi sbaglia beve!' },
-  { label: 'Pasta', color: '#f4a460', icon: '🍝', text: 'Fino al tuo prossimo turno devi inserire almeno un formato di pasta in ogni tua frase. Se sbagli o te ne dimentichi, bevi!', type: 'pasta' },
-  { label: 'Regola', color: '#dc143c', icon: '📜', text: 'Crea una nuova regola! Chi non la rispetta deve bere. Scrivi la tua regola nel box qui sotto.', type: 'customRule' },
-];
-
-const randomOption = () => BASE_WHEEL_OPTIONS[Math.floor(Math.random() * BASE_WHEEL_OPTIONS.length)];
-const randomStrip = (length) => Array.from({ length }, randomOption);
+const randomOption = (options) => options[Math.floor(Math.random() * options.length)];
+const randomStrip = (options, length) => Array.from({ length }, () => randomOption(options));
 const centerOf = (index) => index * CARD_WIDTH + CARD_WIDTH / 2;
 
 // Le partite salvate da versioni precedenti hanno un solo giocatore per effetto
@@ -55,7 +26,9 @@ const loadEffects = (effects = {}) =>
   Object.fromEntries(Object.entries(effects).map(([type, holders]) => [type, [holders].flat()]));
 
 export function useWheelGame() {
-  const [saved] = useState(() => load('wheel') || {});
+  const options = optionsFor(useSober());
+  const readSaved = useSaved('wheel');
+  const [saved] = useState(() => readSaved() || {});
   const [phase, setPhase] = useState(saved.phase || 'setup');
   const [playerNames, setPlayerNames] = useState(saved.playerNames || ['', '']);
   const [players, setPlayers] = useState(saved.players || []);
@@ -84,7 +57,7 @@ export function useWheelGame() {
     setActiveResult(null);
     setEventModalOpen(false);
     setRotation(centerOf(CARDS_BEFORE));
-    setStripItems(randomStrip(CARDS_BEFORE * 2));
+    setStripItems(randomStrip(options, CARDS_BEFORE * 2));
     setEffects({});
     setNameChangedPlayers([]);
     setCustomRules([]);
@@ -110,12 +83,12 @@ export function useWheelGame() {
     // Mai lo stesso risultato due volte di fila
     let result;
     do {
-      result = randomOption();
+      result = randomOption(options);
     } while (result.label === activeResult?.label);
 
     // Le nuove carte si accodano a quelle visibili, così l'animazione parte fluida
     const winningIndex = stripItems.length + SPIN_CARDS;
-    const strip = [...stripItems, ...randomStrip(SPIN_CARDS), result, ...randomStrip(CARDS_BEFORE - 1)];
+    const strip = [...stripItems, ...randomStrip(options, SPIN_CARDS), result, ...randomStrip(options, CARDS_BEFORE - 1)];
     const jitter = Math.floor(Math.random() * (CARD_WIDTH - 10)) - (CARD_WIDTH / 2 - 5);
     const target = centerOf(winningIndex) + jitter;
 
@@ -145,9 +118,10 @@ export function useWheelGame() {
   const closeEventModal = (eventData = null) => {
     setEventModalOpen(false);
 
-    if (eventData?.customRule) {
+    const customRule = eventData?.customRule;
+    if (typeof customRule === 'string') { // può arrivare da un altro telefono
       const { name, color } = players[currentPlayerIndex];
-      setCustomRules((prev) => [...prev, { rule: eventData.customRule, author: name, color }]);
+      setCustomRules((prev) => [...prev, { rule: customRule.slice(0, 300), author: name, color }]);
     }
 
     const nextIndex = (currentPlayerIndex + 1) % players.length;

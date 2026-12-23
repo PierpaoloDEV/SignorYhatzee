@@ -5,6 +5,7 @@ export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 10;
 
 export const BASE_RULE = "Chi non rispetta una sfida o non vuole/può bere la quantità indicata, deve subire una penitenza decisa dal gruppo.";
+export const SOBER_BASE_RULE = "Chi perde o rifiuta una sfida subisce una penitenza decisa dal gruppo.";
 
 export const ROLL_ANIM_MS = 400;
 // Tempo in cui resta visibile il risultato del dado prima che si apra

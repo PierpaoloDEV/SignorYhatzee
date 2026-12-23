@@ -3,6 +3,7 @@ import ConfirmModal from '../../../components/ConfirmModal';
 import EventModal from '../../../components/EventModal';
 import GameHeader from '../../../components/GameHeader';
 import TurnBanner from '../../../components/TurnBanner';
+import TurnNote from '../../../components/TurnNote';
 import RulesInfo from './RulesInfo';
 
 const SWIPE_PX = 30;
@@ -16,7 +17,7 @@ const Strip = memo(function Strip({ items }) {
   ));
 });
 
-function ResultModal({ result, onClose }) {
+function ResultModal({ result, waitFor, onClose }) {
   const [rule, setRule] = useState('');
   const isRule = result.type === 'customRule';
   const customRule = rule.trim();
@@ -28,9 +29,10 @@ function ResultModal({ result, onClose }) {
       text={result.text}
       color={result.color}
       closeLabel={isRule ? (customRule ? 'Salva e continua' : 'Salta') : 'Continua'}
+      waitFor={waitFor}
       onClose={() => onClose(customRule ? { customRule } : null)}
     >
-      {isRule && (
+      {isRule && !waitFor && (
         <textarea
           className="text-input"
           rows={3}
@@ -47,7 +49,7 @@ function ResultModal({ result, onClose }) {
 export default function WheelScreen({ state, onExit }) {
   const {
     players, currentPlayerIndex, spinning, rotation, activeResult, eventModalOpen, stripItems,
-    spinWheel, closeEventModal, resetGame,
+    spinWheel, closeEventModal, resetGame, can, online,
   } = state;
   const { name, color } = players[currentPlayerIndex];
   const swipeStart = useRef(null);
@@ -60,12 +62,13 @@ export default function WheelScreen({ state, onExit }) {
 
   return (
     <div className="app app--wide">
-      <GameHeader game="wheel" onBack={() => setLeaving(true)} onNewGame={resetGame}>
+      <GameHeader game="wheel" onBack={online ? onExit : () => setLeaving(true)} onNewGame={resetGame}>
         <RulesInfo state={state} />
       </GameHeader>
 
       <main className="app-main">
         <TurnBanner name={name} color={color} />
+        <TurnNote who={name} />
 
         <div
           className="wheel-window"
@@ -81,12 +84,12 @@ export default function WheelScreen({ state, onExit }) {
           </div>
         </div>
 
-        <button className="btn btn-primary" onClick={spinWheel} disabled={eventModalOpen || spinning}>
+        <button className="btn btn-primary" onClick={spinWheel} disabled={eventModalOpen || spinning || !can('spinWheel')}>
           {spinning ? '⏳ Gira...' : '🎡 Gira la ruota'}
         </button>
       </main>
 
-      {eventModalOpen && activeResult && <ResultModal result={activeResult} onClose={closeEventModal} />}
+      {eventModalOpen && activeResult && <ResultModal result={activeResult} waitFor={can('closeEventModal') ? null : name} onClose={closeEventModal} />}
 
       {leaving && (
         <ConfirmModal

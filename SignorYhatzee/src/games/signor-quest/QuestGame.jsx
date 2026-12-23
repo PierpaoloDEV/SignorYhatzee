@@ -1,0 +1,45 @@
+import { useShared } from '../../online/useShared';
+import { useQuestGame } from './hooks/useQuestGame';
+import { publicGame } from './utils/engine';
+import SetupScreen from './components/SetupScreen';
+import ReadScreen from './components/ReadScreen';
+import PlayScreen from './components/PlayScreen';
+import OnlinePlay from './components/OnlinePlay';
+import OnlineAlerts from './components/OnlineAlerts';
+import GameOverScreen from './components/GameOverScreen';
+import './signor-quest.css';
+
+// Online ognuno agisce per sé: in quale argomento sta il giocatore che fa la mossa
+const PLAYER_ARG = { reveal: 0, withdraw: 0, startAccuse: 0, skip: 0, vote: 0, judge: 0, giveSip: 1 };
+const RULES = {
+  loose: [...Object.keys(PLAYER_ARG), 'join'],
+  who: ({ game }, action, args) => {
+    if (action === 'join') return args[0];
+    return game.players?.[args[PLAYER_ARG[action]]]?.name;
+  },
+  publicView: ({ game }) => ({ game: publicGame(game), customQuests: [] }),
+  secretOf: ({ game }, name) => game.players?.find((p) => p.name === name)?.quest,
+};
+
+export default function QuestGame({ onExit }) {
+  const state = useShared(useQuestGame(), RULES);
+  const { game: { screen, queue, toRead, history }, online } = state;
+
+  let content;
+  if (screen === 'setup') content = <SetupScreen state={state} onExit={onExit} />;
+  else if (screen === 'over') content = <GameOverScreen state={state} onExit={onExit} />;
+  else if (online) content = <OnlinePlay state={state} onExit={onExit} />;
+  else if (queue.length === 0 && toRead.length > 0) {
+    // La chiave cambia a ogni lettura: la missione di chi viene dopo parte sempre nascosta
+    content = <ReadScreen key={`${toRead[0]}-${toRead.length}-${history.length}`} state={state} onExit={onExit} />;
+  } else content = <PlayScreen state={state} onExit={onExit} />;
+
+  if (!online) return content;
+  // Gli avvisi compaiono anche mentre si gioca ad altro
+  return (
+    <>
+      <div hidden={!online.visible}>{content}</div>
+      {screen !== 'setup' && <OnlineAlerts state={state} />}
+    </>
+  );
+}

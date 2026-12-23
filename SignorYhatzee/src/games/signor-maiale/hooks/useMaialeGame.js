@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { useAutosave } from '../../../hooks/useAutosave';
+import { useAutosave, useSaved } from '../../../hooks/useAutosave';
 import { uniqueNames } from '../../../utils/players';
-import { load } from '../../../utils/storage';
+import { useSober } from '../../../utils/sober';
 import { DEFAULT_FINISH } from '../constants';
 import * as engine from '../utils/engine';
 
@@ -16,7 +16,9 @@ const SETUP = { screen: 'setup', playerNames: ['', ''], pigCount: 4, finish: DEF
 const STILL = { phase: null, throws: [] };
 
 export function useMaialeGame() {
-  const [game, setGame] = useState(() => ({ ...SETUP, ...load('maiale') }));
+  const sober = useSober();
+  const readSaved = useSaved('maiale');
+  const [game, setGame] = useState(() => ({ ...SETUP, ...readSaved() }));
   // Il risultato è già deciso e salvato: l'animazione lo mostra, le finestre aspettano
   const [animation, setAnimation] = useState(STILL);
   const timer = useRef(null);
@@ -66,9 +68,9 @@ export function useMaialeGame() {
     setPigCount: (pigCount) => setGame((g) => ({ ...g, pigCount })),
     setFinish: (finish) => setGame((g) => ({ ...g, finish })),
     // Anche per la rivincita: si riscelgono i maiali
-    startGame: () => { animate([]); setGame((g) => engine.newRace({ ...g, playerNames: uniqueNames(g.playerNames) })); },
+    startGame: () => { animate([]); setGame((g) => engine.newRace({ ...g, playerNames: uniqueNames(g.playerNames), sober })); },
     resetGame: () => { animate([]); setGame(({ playerNames, pigCount, finish }) => ({ ...SETUP, playerNames, pigCount, finish })); },
-    pickPig: (pig) => setGame((g) => engine.pickPig(g, pig)),
+    pickPig: (pig, player) => setGame((g) => engine.pickPig(g, pig, player)),
     undoPick: () => setGame(engine.undoPick),
     run,
     closePopup: () => setGame(engine.closePopup),

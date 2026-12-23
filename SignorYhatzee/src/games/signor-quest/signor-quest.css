@@ -1,0 +1,45 @@
+/* Solo ciò che è specifico di Signor Quest: il resto dello stile è in App.css. */
+
+.quest-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px 16px;
+  border: 2px solid var(--quest-color);
+  border-radius: var(--radius);
+  background: var(--fill);
+  text-align: center;
+  animation: quest-reveal .4s ease-out;
+}
+.quest-level { color: var(--quest-color); font-size: .8rem; font-weight: 700; text-transform: uppercase; }
+.quest-text { font-size: 1.2rem; font-weight: 700; line-height: 1.4; overflow-wrap: anywhere; }
+.quest-card + .hint, .modal-text + .hint, .modal-text + .quest-card { margin-top: 12px; }
+@keyframes quest-reveal { from { opacity: 0; transform: scale(.85); } }
+
+.quest-left { margin-bottom: 12px; }
+
+.quest-menu, .quest-form { display: flex; flex-direction: column; gap: 12px; }
+.quest-custom { flex: 1; min-width: 0; text-align: left; overflow-wrap: anywhere; }
+
+/* Online */
+.quest-scores { width: 100%; max-width: 480px; display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
+.quest-news {
+  position: fixed;
+  top: calc(12px + env(safe-area-inset-top));
+  left: 50%;
+  z-index: var(--z-effect);
+  width: min(440px, calc(100% - 24px));
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 16px;
+  transform: translateX(-50%);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 0 8px 30px rgb(0 0 0 / .5);
+  color: var(--text);
+  font-size: .95rem;
+  text-align: left;
+  overflow-wrap: anywhere;
+}

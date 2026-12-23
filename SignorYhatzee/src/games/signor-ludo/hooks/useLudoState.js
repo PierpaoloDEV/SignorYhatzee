@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useAutosave } from "../../../hooks/useAutosave";
-import { load } from "../../../utils/storage";
+import { useAutosave, useSaved } from "../../../hooks/useAutosave";
 import { uniqueNames } from "../../../utils/players";
+import { useSober } from "../../../utils/sober";
 import { COLORS, advanceTurn, applyMove, applyRoll, closePopup, newGame, selectDie } from "../utils/engine";
 
 const ROLL_MS = 600;
@@ -16,7 +16,9 @@ const SETUP = {
 };
 
 export function useLudoState() {
-  const [game, setGame] = useState(() => load("ludo") || SETUP);
+  const sober = useSober();
+  const readSaved = useSaved("ludo");
+  const [game, setGame] = useState(() => ({ ...SETUP, ...readSaved() }));
   const [rolling, setRolling] = useState(false);
   const [autoPlaying, setAutoPlaying] = useState(false); // mossa o cambio turno automatico in arrivo
   const timer = useRef(null);
@@ -35,7 +37,7 @@ export function useLudoState() {
     setGame((g) => {
       const unique = uniqueNames(g.playerNames);
       const playerNames = g.playerNames.map((n) => (n.trim() ? unique.shift() : ""));
-      return newGame({ ...g, playerNames });
+      return newGame({ ...g, playerNames, sober });
     });
   };
 

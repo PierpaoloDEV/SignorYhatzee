@@ -1,0 +1,36 @@
+/* Solo ciò che è specifico di Signor Personaggio: il resto dello stile è in App.css. */
+
+.personaggio-form, .personaggio-turn { border-color: var(--player-color); text-align: center; }
+.personaggio-turn { align-items: center; }
+.personaggio-prompt { font-size: 1.2rem; }
+.personaggio-prompt b { color: var(--player-color); }
+
+/* Il biglietto sulla fronte */
+.personaggio-name {
+  width: 100%;
+  padding: 16px 12px;
+  border: 2px dashed var(--player-color);
+  border-radius: var(--radius);
+  background: var(--fill);
+  font-size: 1.6rem;
+  font-weight: 900;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.personaggio-question { font-size: 1.15rem; font-weight: 700; overflow-wrap: anywhere; animation: pop-in .3s; }
+.personaggio-ask { width: 100%; display: flex; gap: 8px; }
+.personaggio-ask .btn { flex-shrink: 0; padding: 12px 18px; }
+
+.personaggio-reply {
+  max-width: 480px;
+  padding: 10px 16px;
+  border-radius: var(--radius);
+  background: rgb(var(--gold-rgb) / .15);
+  text-align: center;
+  overflow-wrap: anywhere;
+  animation: pop-in .35s cubic-bezier(.34, 1.4, .64, 1);
+}
+.personaggio-reply--yes { background: rgb(var(--accent-rgb) / .15); }
+
+/* Il nome più lungo di tutti: più piccolo, così sta accanto ai pulsanti */
+[data-game="personaggio"] .game-header .title { font-size: min(1.25rem, 4.2vw); }

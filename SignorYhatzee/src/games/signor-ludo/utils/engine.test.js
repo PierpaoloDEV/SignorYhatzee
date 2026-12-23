@@ -107,3 +107,8 @@ describe('fine partita', () => {
     }
   });
 });
+
+it('online i posti vuoti possono mancare: gioca solo chi c\'è', () => {
+  const game = start({ playerNames: ['Ada', 'Bob'] });
+  expect(COLORS.filter((c) => game.tokens[c].length > 0)).toEqual(COLORS.slice(0, 2));
+});

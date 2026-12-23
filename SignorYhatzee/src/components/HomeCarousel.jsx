@@ -1,6 +1,9 @@
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { GAMES } from "../games/catalog";
+import { savedRoomCode } from "../online/session";
+import { saveName, useSober, useSoberTheme } from "../utils/sober";
 import { load } from "../utils/storage";
+import SoberToggle from "./SoberToggle";
 import "./HomeCarousel.css";
 
 const N = GAMES.length;
@@ -15,7 +18,9 @@ function getOffset(i, active, direction) {
   return off;
 }
 
-export default function HomeCarousel({ initialGame, onSelectGame }) {
+export default function HomeCarousel({ initialGame, onSelectGame, onOnline, onChangeSober }) {
+  const sober = useSober();
+  useSoberTheme(sober);
   // prevOffsets: posizioni prima dell'ultimo cambio, per riconoscere le carte
   // che "saltano" da un lato all'altro e non vanno animate
   const [{ index, direction, prevOffsets }, setNav] = useState(() => ({
@@ -23,7 +28,8 @@ export default function HomeCarousel({ initialGame, onSelectGame }) {
     direction: 1,
     prevOffsets: null,
   }));
-  const [savedGames] = useState(() => new Set(GAMES.filter((g) => load(g.id) || load(`${g.id}-room`)).map((g) => g.id)));
+  const savedGames = useMemo(() => new Set(GAMES.filter((g) => load(saveName(g.id, sober))).map((g) => g.id)), [sober]);
+  const [roomCode] = useState(savedRoomCode);
   const [dragDelta, setDragDelta] = useState(0);
   const [dragging, setDragging] = useState(false);
   const touchStartX = useRef(0);
@@ -96,7 +102,7 @@ export default function HomeCarousel({ initialGame, onSelectGame }) {
         <div className="game-card" data-game={game.id}>
           <div className="game-card-emoji">{game.emoji}</div>
           <h2 className="game-card-name">{game.name}</h2>
-          <p className="subtitle">{game.tagline}<br /><small>(ma con l'alcol)</small></p>
+          <p className="subtitle">{game.tagline}<br /><small>{sober ? "(e nient'altro)" : "(ma con l'alcol)"}</small></p>
           <button
             className="btn btn-primary btn-block"
             tabIndex={isFront ? 0 : -1}
@@ -111,7 +117,7 @@ export default function HomeCarousel({ initialGame, onSelectGame }) {
 
   return (
     <div className="app home-carousel-screen">
-      <h1 className="title">🎮 <span className="title-text">Scegli il gioco</span></h1>
+      <h1 className="title">{sober ? "🥀" : "🎮"} <span className="title-text">Scegli il gioco</span></h1>
 
       <div
         className="carousel-3d-container"
@@ -137,6 +143,12 @@ export default function HomeCarousel({ initialGame, onSelectGame }) {
           />
         ))}
       </div>
+
+      <button className="btn btn-outline online-btn" onClick={onOnline}>
+        {roomCode ? `🌐 Rientra nella stanza ${roomCode}` : "🌐 Gioca online"}
+      </button>
+      <SoberToggle onChange={onChangeSober} />
+      <p className="hint sober-line">{sober ? "Niente alcol, niente gioia. Si gioca e basta. 🥀" : "Gli stessi giochi, senza bere"}</p>
     </div>
   );
 }

@@ -1,3 +1,5 @@
+import { forMode } from '../../utils/sober';
+
 export const PIGS = [
   { name: 'Porkasio', color: '#f472b6' },
   { name: 'Usain Bacon', color: '#38bdf8' },
@@ -47,7 +49,7 @@ const SPECIAL_DEATHS = [POLICE_DEATH, ...Object.values(DISASTER_DEATHS)];
 export const RANDOM_DEATHS = DEATHS.map((_, i) => i).filter((i) => !SPECIAL_DEATHS.includes(i));
 
 // Catastrofi rare: prendono il posto di un giro e colpiscono tutta la pista
-export const DISASTERS = {
+const ALL_DISASTERS = {
   nuke: { icon: '☢️', title: 'Bomba atomica!', text: 'Chi è sopravvissuto ora è verde, mutante e più veloce: 1 casella in più a giro.' },
   meteor: { icon: '☄️', title: 'Meteorite!', text: 'Ha preso in pieno un maiale e tutti quelli entro 2 caselle.' },
   wolves: { icon: '🐺', title: 'Branco di lupi!', text: 'I lupi hanno sbranato gli ultimi del gruppo.' },
@@ -55,10 +57,11 @@ export const DISASTERS = {
   snap: { icon: '🧤', title: 'Lo schiocco!', text: 'Metà dei maiali, a caso, è finita in polvere.' },
   tornado: { icon: '🌪️', title: 'Tornado!', text: 'I maiali sono volati via e ricaduti uno al posto dell\'altro.' },
   blackhole: { icon: '🕳️', title: 'Buco nero!', text: 'Risucchiati tutti nella stessa casella: si riparte alla pari.' },
-  tsunami: { icon: '🌊', title: 'Tsunami di birra!', text: 'Tutti i maiali indietro di 3 caselle. E bevono tutti.' },
+  tsunami: { icon: '🌊', title: 'Tsunami di birra!', text: 'Tutti i maiali indietro di 3 caselle. E bevono tutti.', sober: { title: 'Tsunami!', text: 'Tutti i maiali indietro di 3 caselle.' } },
   zombie: { icon: '🧟', title: 'Apocalisse zombie!', text: 'Tutti i maiali morti escono dalla tomba e ricominciano a correre.' },
   flip: { icon: '🙃', title: 'Mondo al contrario!', text: 'La classifica si ribalta: il primo è ultimo e l\'ultimo è primo.' },
 };
+export const disasterOf = (kind, sober) => forMode([ALL_DISASTERS[kind]], sober)[0];
 
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 10;

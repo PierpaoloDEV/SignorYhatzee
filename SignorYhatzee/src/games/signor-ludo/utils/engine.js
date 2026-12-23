@@ -56,8 +56,9 @@ const addPopup = (game, ...messages) => ({
   popup: [game.popup, ...messages].filter(Boolean).join("\n\n") || null,
 });
 
-export function newGame({ playerNames, pawnsCount, diceCount }) {
-  const plays = (i) => playerNames[i].trim() !== "";
+export function newGame({ playerNames, pawnsCount, diceCount, sober = false }) {
+  // Online i posti vuoti possono mancare del tutto
+  const plays = (i) => !!playerNames[i]?.trim();
   const tokens = Object.fromEntries(COLORS.map((color, i) => [
     color,
     plays(i) ? Array.from({ length: pawnsCount }, (_, n) => ({ id: `${color}-${n}`, color, pos: BASE })) : [],
@@ -68,6 +69,7 @@ export function newGame({ playerNames, pawnsCount, diceCount }) {
     playerNames,
     pawnsCount,
     diceCount,
+    sober, // senza bevute né finestre che le annunciano
     tokens,
     currentPlayer: COLORS.findIndex((_, i) => plays(i)),
     diceValues: [],
@@ -107,12 +109,12 @@ export function applyRoll(game, dice) {
   if (next.sixesInARow >= 3) {
     next = addPopup(
       { ...next, usedDice: dice.map(() => true) },
-      `🎲🎲🎲 3 VOLTE 6!\n${name}, il tuo turno finisce immediatamente e BEVI x3! 🍺🍺🍺`,
+      `🎲🎲🎲 3 VOLTE 6!\n${name}, il tuo turno finisce immediatamente${game.sober ? "!" : " e BEVI x3! 🍺🍺🍺"}`,
     );
     return { game: next, auto: { type: "advance", extra: false } };
   }
 
-  if (hasSix) next = addPopup(next, `${name} ha fatto 6!\nScegli chi beve e ritira!`);
+  if (hasSix && !game.sober) next = addPopup(next, `${name} ha fatto 6!\nScegli chi beve e ritira!`);
 
   const playable = dice.findIndex((die) => movableTokens(next, die).length > 0);
   if (playable === -1) return { game: next, auto: { type: "advance", extra: hasSix } };
@@ -169,16 +171,18 @@ export function applyMove(game, tokenId) {
   if (captured) {
     const victim = nameOf(game, captured);
     next.captureMsg = `💥 ${COLOR_LABELS[color]} ha catturato una pedina di ${COLOR_LABELS[captured]}!`;
-    next = addPopup(next, isImmune(tokens[captured])
-      ? `💥 ${victim} è stato mangiato, ma ha un'altra pedina su una casella sicura: è immune!`
-      : `💥 ${victim} è stato mangiato! Beve 2 sorsi!`);
+    if (!game.sober) {
+      next = addPopup(next, isImmune(tokens[captured])
+        ? `💥 ${victim} è stato mangiato, ma ha un'altra pedina su una casella sicura: è immune!`
+        : `💥 ${victim} è stato mangiato! Beve 2 sorsi!`);
+    }
   }
 
   if (newPos === FINISH) {
     const immune = activeColors(game).filter((c) => c !== color && isImmune(tokens[c]));
-    next = addPopup(next,
-      `🏁 ${nameOf(game, color)} ha portato una pedina al traguardo!\nTutti gli altri bevono!`
-      + (immune.length > 0 ? `\n(Immuni: ${immune.map((c) => nameOf(game, c)).join(", ")})` : ""));
+    const drinks = "\nTutti gli altri bevono!"
+      + (immune.length > 0 ? `\n(Immuni: ${immune.map((c) => nameOf(game, c)).join(", ")})` : "");
+    next = addPopup(next, `🏁 ${nameOf(game, color)} ha portato una pedina al traguardo!${game.sober ? "" : drinks}`);
 
     if (allFinished(tokens[color])) {
       next.finishOrder = [...game.finishOrder, color];
@@ -205,7 +209,7 @@ export function advanceTurn(game, extra) {
   const idle = !allFinished(game.tokens[color])
     && game.tokens[color].every((t) => t.pos === BASE || t.pos === FINISH);
   const idleTurns = idle ? game.inactiveTurns[game.currentPlayer] + 1 : 0;
-  if (idleTurns >= 3) next = addPopup(next, `💤 ${nameOf(game, color)} è inattivo da 3 turni! Beve!`);
+  if (idleTurns >= 3 && !game.sober) next = addPopup(next, `💤 ${nameOf(game, color)} è inattivo da 3 turni! Beve!`);
   next.inactiveTurns = game.inactiveTurns.map((n, i) => (i === game.currentPlayer ? idleTurns % 3 : n));
 
   let player = game.currentPlayer;

@@ -90,38 +90,9 @@
 .choice-grid + .drinkers { margin: 14px 0 0; }
 
 .rule-form { display: flex; flex-direction: column; gap: 12px; text-align: left; }
-.manage-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .trap-reopen { position: fixed; bottom: calc(20px + env(safe-area-inset-bottom)); left: 50%; translate: -50% 0; z-index: var(--z-modal); }
 
-/* ── Stanza online ───────────────────────────────────────── */
-.divider { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: .85rem; }
-.divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: var(--line); }
-
-.room-code { display: flex; flex-direction: column; align-items: center; border: none; background: none; }
-.room-code strong { color: var(--gold); font: 800 2.8rem/1.3 monospace; letter-spacing: .15em; margin-right: -.15em; }
-
-.player-tags { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-.player-tag { padding: 4px 12px; border: 1px solid var(--line); border-radius: 20px; background: var(--surface2); font-size: .9rem; }
-
-/* ── Avvisi e animazione ─────────────────────────────────── */
-.system-notification {
-  position: fixed;
-  top: calc(12px + env(safe-area-inset-top));
-  left: 50%;
-  translate: -50% 0;
-  z-index: var(--z-effect);
-  width: max-content;
-  max-width: calc(100vw - 32px);
-  padding: 10px 18px;
-  border: 1px solid var(--gold);
-  border-radius: var(--radius);
-  background: var(--surface);
-  color: var(--gold);
-  font-weight: 700;
-  text-align: center;
-  box-shadow: var(--shadow);
-}
-
+/* ── Animazione ──────────────────────────────────────────── */
 .yahtzee-animation {
   position: fixed;
   inset: 0;

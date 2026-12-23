@@ -1,20 +1,20 @@
 import GameHeader from '../../../components/GameHeader';
 import PlayerNames from '../../../components/PlayerNames';
-import { BASE_RULE, MAX_PLAYERS, MIN_PLAYERS } from '../constants';
+import SetupPanel from '../../../components/SetupPanel';
+import { useSober } from '../../../utils/sober';
+import { BASE_RULE, MAX_PLAYERS, MIN_PLAYERS, SOBER_BASE_RULE } from '../constants';
 
 export default function SetupScreen({ state, onExit }) {
   const { playerNames, setPlayerNames, startGame } = state;
+  const sober = useSober();
   const canStart = playerNames.filter((n) => n.trim()).length >= MIN_PLAYERS;
 
   return (
     <div className="app">
       <GameHeader game="drago" onBack={onExit} />
-      <div className="panel">
-        <p className="subtitle">Inserisci i giocatori (da {MIN_PLAYERS} a {MAX_PLAYERS})</p>
+      <SetupPanel subtitle={`Inserisci i giocatori (da ${MIN_PLAYERS} a ${MAX_PLAYERS})`} canStart={canStart} onStart={startGame} hint={`📜 ${sober ? SOBER_BASE_RULE : BASE_RULE}`}>
         <PlayerNames names={playerNames} onChange={setPlayerNames} min={MIN_PLAYERS} max={MAX_PLAYERS} />
-        <button className="btn btn-primary btn-block" disabled={!canStart} onClick={startGame}>🚀 Inizia la partita</button>
-        <p className="hint">📜 {BASE_RULE}</p>
-      </div>
+      </SetupPanel>
     </div>
   );
 }

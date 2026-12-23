@@ -1,8 +1,10 @@
 import EndActions from "../../../components/EndActions";
 import GameOver from "../../../components/GameOver";
+import { useSober } from "../../../utils/sober";
 
-export default function GameOverScreen({ state, onLeave, onExit }) {
-  const { getWinner, players, totalScore, restartGame, returnToSetup, drinkStats, isMultiplayer, isHost } = state;
+export default function GameOverScreen({ state, onExit }) {
+  const { getWinner, players, totalScore, restartGame, returnToSetup, drinkStats } = state;
+  const sober = useSober();
 
   const ranking = players
     .map((name, i) => ({ name, score: totalScore(i) }))
@@ -10,14 +12,12 @@ export default function GameOverScreen({ state, onLeave, onExit }) {
     .map(({ name, score }, i) => ({
       name,
       result: `${score} pt`,
-      notes: [`🍻 Sorsi bevuti: ${drinkStats?.[name] || 0}`, `🔴 Penalità: bevi ${i + 1}`],
+      notes: sober ? [] : [`🍻 Sorsi bevuti: ${drinkStats?.[name] || 0}`, `🔴 Penalità: bevi ${i + 1}`],
     }));
 
   return (
     <GameOver winner={getWinner()} subtitle="È il nuovo Signor Yahtzee! 🎉" ranking={ranking}>
-      {!isMultiplayer && <EndActions onRematch={restartGame} onChangePlayers={returnToSetup} onExit={onExit} />}
-      {isMultiplayer && isHost && <button className="btn btn-primary btn-block" onClick={returnToSetup}>🔄 Torna alla stanza</button>}
-      {isMultiplayer && !isHost && <button className="btn btn-outline btn-block" onClick={onLeave}>🚪 Esci dalla stanza</button>}
+      <EndActions onRematch={restartGame} onChangePlayers={returnToSetup} onExit={onExit} />
     </GameOver>
   );
 }

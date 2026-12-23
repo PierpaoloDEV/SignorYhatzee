@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useAutosave } from '../../../hooks/useAutosave';
-import { load } from '../../../utils/storage';
+import { useAutosave, useSaved } from '../../../hooks/useAutosave';
 import { uniqueNames } from '../../../utils/players';
 import { BOARD_SIZE, MAX_PLAYERS, MIN_PLAYERS, PAWN_COLORS, ROLL_ANIM_MS, ROLL_RESULT_PAUSE_MS } from '../constants';
-import { CELLS } from '../constants/cells';
+import { useSober } from '../../../utils/sober';
+import { cellsFor } from '../constants/cells';
 import { addLastingEffect, applyLanding, savedByShield, shieldedPlayers, startTurnEffects } from '../utils/effects';
 
 export function useDragoGame() {
-  const [saved] = useState(() => load('drago') || {});
+  const cells = cellsFor(useSober());
+  const readSaved = useSaved('drago');
+  const [saved] = useState(() => readSaved() || {});
   const [phase, setPhase] = useState(saved.phase || 'setup'); // 'setup' | 'playing' | 'over'
   const [playerNames, setPlayerNames] = useState(saved.playerNames || ['', '']);
   const [players, setPlayers] = useState(saved.players || []); // [{ name, color, position }]
@@ -49,14 +51,14 @@ export function useDragoGame() {
   }, [playerNames]);
 
   const landOn = useCallback((index) => {
-    const cell = CELLS[index];
+    const cell = cells[index];
     const shielded = shieldedPlayers(lastingEffects);
     setPlayers(applyLanding(players, currentPlayerIndex, index, cell, shielded));
     setSaves(savedByShield(players, currentPlayerIndex, index, cell, shielded));
     setLastingEffects((prev) => addLastingEffect(prev, currentPlayerIndex, cell));
     setActiveCell(cell);
     setEventModalOpen(true);
-  }, [players, currentPlayerIndex, lastingEffects]);
+  }, [cells, players, currentPlayerIndex, lastingEffects]);
 
   // L'animazione del dado gira per prima; il risultato resta visibile per
   // una pausa (ROLL_RESULT_PAUSE_MS) e solo dopo la pedina avanza davvero

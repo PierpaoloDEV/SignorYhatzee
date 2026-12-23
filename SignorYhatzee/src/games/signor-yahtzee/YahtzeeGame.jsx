@@ -1,80 +1,62 @@
-import { useEffect, useState } from "react";
-import { useGameState } from "./hooks/useGameState";
-import { hasSavedSession, useMultiplayer } from "./hooks/useMultiplayer";
+import { useCallback, useEffect, useState } from "react";
+import { useOnline } from "../../online/context";
+import { saveName, useSober } from "../../utils/sober";
 import { load } from "../../utils/storage";
+import { useGameState } from "./hooks/useGameState";
 import SetupScreen from "./components/SetupScreen";
 import GameScreen from "./components/GameScreen";
 import GameOverScreen from "./components/GameOverScreen";
-import LobbyScreen from "./components/LobbyScreen";
 import "./yahtzee.css";
 
-export default function YahtzeeGame({ onExit }) {
-  // Si riprende da dove si era: stanza online, partita locale o lobby
-  const [saved] = useState(() => (hasSavedSession() ? null : load("yahtzee")));
-  const [appMode, setAppMode] = useState(() => {
-    if (hasSavedSession()) return "online";
-    return saved ? "local" : "lobby";
-  });
+// Con le trappole nascoste solo l'host riceve le caselle: gli altri vedono quante sono
+const publicView = (state) =>
+  state.trapMode === "NASCOSTA" ? { ...state, traps: state.traps.map(() => "hidden") } : state;
 
-  const multiplayer = useMultiplayer();
-  const gameState = useGameState(appMode === "online" ? multiplayer : null, saved);
-  const { setup, returnToSetup, handleRemoteAction } = gameState;
-  const { roomCode, isRejoining, nextAction, consumeAction, leaveRoom, closeRoom } = multiplayer;
+// La stanza come la vuole useGameState. Yahtzee era già nato per l'online e
+// controlla da sé le mosse, quindi non passa da useShared.
+function useYahtzeeRoom() {
+  const net = useOnline();
+  const [dropped, setDropped] = useState([]); // tolti dalla partita, ma ancora nella stanza
+  const publish = net?.publish;
+  const syncState = useCallback((state) => publish({ view: publicView(state), save: state, seq: 0 }), [publish]);
+  const room = net && {
+    isConnected: net.isConnected,
+    isHost: net.isHost,
+    playerId: net.me.id,
+    players: net.members.filter((m) => !dropped.includes(m.id)),
+    lastReceivedState: net.channel.save ?? net.channel.view,
+    syncState,
+    sendAction: (action, payload) => net.send(action, [payload ?? null]),
+    kickPlayer: (id) => setDropped((ids) => [...ids, id]),
+  };
+  return { net, room, takeBackAll: () => setDropped([]) };
+}
+
+export default function YahtzeeGame({ onExit }) {
+  const { net, room, takeBackAll } = useYahtzeeRoom();
+  const sober = useSober();
+  const [saved] = useState(() => (net ? null : load(saveName("yahtzee", sober))));
+  const state = useGameState(room, saved, sober);
+  const { setup, handleRemoteAction } = state;
 
   // Host: esegue le mosse ricevute una per render, così ognuna vede lo stato
   // lasciato dalla precedente e nessuna va persa.
+  const nextAction = net?.nextAction;
   useEffect(() => {
     if (!nextAction) return;
-    handleRemoteAction(nextAction);
-    consumeAction();
+    const { action, args, from } = nextAction;
+    handleRemoteAction({ action, payload: args[0], from });
+    net.consume(nextAction);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- deve scattare solo per una nuova mossa
   }, [nextAction]);
 
-  // Stanza persa (espulsione o chiusura): si torna alla lobby
-  if (appMode === "online" && !roomCode && !isRejoining && !setup) returnToSetup();
-
-  const exitMatch = () => {
-    if (appMode === "online") leaveRoom();
-    returnToSetup();
-    setAppMode("lobby");
-  };
-  const closeMatch = () => {
-    if (appMode === "online") closeRoom();
-    returnToSetup();
-    setAppMode("lobby");
+  const start = () => {
+    if (!net) return state.startGame();
+    takeBackAll();
+    return state.startGame(net.members.filter((m) => state.playerNames.includes(m.name)));
   };
 
-  const startOnlineMatch = () => gameState.startGame(multiplayer.players.filter((p) => p.connected));
-
-  let screen;
-  if (appMode === "local" && setup) {
-    screen = <SetupScreen state={gameState} onBack={() => setAppMode("lobby")} />;
-  } else if (setup) {
-    screen = (
-      <LobbyScreen
-        multiplayer={multiplayer}
-        onStart={startOnlineMatch}
-        onLocalPlay={() => setAppMode("local")}
-        onOnlinePlay={() => setAppMode("online")}
-        state={gameState}
-        onExit={onExit}
-      />
-    );
-  } else if (gameState.isGameOver()) {
-    screen = <GameOverScreen state={gameState} onLeave={exitMatch} onExit={onExit} />;
-  } else {
-    screen = <GameScreen state={gameState} onLeave={exitMatch} onClose={closeMatch} onExit={onExit} />;
-  }
-
-  return (
-    <>
-      {multiplayer.notification && (
-        <div className="system-notification">{multiplayer.notification}</div>
-      )}
-      {appMode === "online" && roomCode && !multiplayer.isConnected && (
-        <div className="system-notification">📡 Connessione persa, riconnessione in corso…</div>
-      )}
-      {screen}
-    </>
-  );
+  if (setup) return <SetupScreen state={state} onStart={start} onExit={onExit} />;
+  if (state.isGameOver()) return <GameOverScreen state={state} onExit={onExit} />;
+  return <GameScreen state={state} onExit={onExit} />;
 }

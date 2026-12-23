@@ -10,7 +10,7 @@ export default function OfflineNotice({ state }) {
   const name = players[player];
   return (
     <div className="game-notice offline-notice">
-      <p>📡 <b>{name}</b> ha perso la connessione. Ha 2 minuti per rientrare, poi il turno passa da solo.</p>
+      <p>📡 <b>{name}</b> ha perso la connessione. {isHost ? "Aspettatelo, oppure continuate senza." : "Aspettiamolo: l'host può decidere di continuare senza."}</p>
       {isHost && (
         <button className="btn btn-outline btn-small" onClick={() => setConfirming(true)}>Continua senza {name}</button>
       )}

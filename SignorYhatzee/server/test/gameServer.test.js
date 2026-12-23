@@ -35,12 +35,10 @@ const twoPlayers = async () => {
   const guestSeat = await ask(guest, 'join_room', { code: hostSeat.code, playerName: 'Bob' }, 'joined_successfully');
   return { host, hostSeat, guest, guestSeat, code: hostSeat.code };
 };
-const startMatch = async ({ host, guest, hostSeat, guestSeat }, player = 1) => {
-  const state = { setup: false, playerIds: [hostSeat.playerId, guestSeat.playerId], player };
-  const received = next(guest, 'state_updated');
-  host.emit('sync_state', { state });
-  await received;
-  return state;
+const sync = async ({ host, guest }, data = {}) => {
+  const received = next(guest, 'channel_updated');
+  host.emit('sync_channel', { channel: 'game', game: 'drago', view: { turn: 1 }, seq: 7, save: { full: true }, ...data });
+  return received;
 };
 
 beforeEach(async () => {
@@ -57,9 +55,9 @@ afterEach(async () => {
 
 test('i messaggi malformati non fanno cadere il server', async () => {
   const socket = await client();
-  const events = ['host_room', 'join_room', 'rejoin_room', 'leave_room', 'kick_player', 'close_room', 'sync_state', 'send_action'];
+  const events = ['host_room', 'join_room', 'rejoin_room', 'leave_room', 'kick_player', 'close_room', 'sync_channel', 'close_channel', 'send_action', 'set_sober'];
   for (const event of events) {
-    for (const payload of [undefined, null, 42, 'x', [], {}, { playerName: {}, code: {}, state: 1 }]) socket.emit(event, payload);
+    for (const payload of [undefined, null, 42, 'x', [], {}, { playerName: {}, code: {}, channel: 'game', game: 'x', args: 1, secrets: 3 }]) socket.emit(event, payload);
   }
   const other = await client();
   const seat = await ask(other, 'host_room', { playerName: 'Ada' }, 'room_created');
@@ -79,47 +77,74 @@ test('un nome già in uso viene rifiutato', async () => {
   assert.match(message, /già in uso/);
 });
 
-test('a partita iniziata non si entra', async () => {
+test('si può entrare anche a partita iniziata, ricevendo quello che è in corso', async () => {
   const room = await twoPlayers();
-  await startMatch(room);
+  await sync(room);
   const late = await client();
-  const { message } = await ask(late, 'join_room', { code: room.code, playerName: 'Carlo' }, 'error_message');
-  assert.match(message, /già iniziata/);
+  const seat = await ask(late, 'join_room', { code: room.code, playerName: 'Carlo' }, 'joined_successfully');
+  assert.deepEqual(seat.channels, { game: { game: 'drago', view: { turn: 1 }, seq: 7, secret: null, save: null }, quest: null });
 });
 
-test('le mosse arrivano all\'host solo dal giocatore di turno', async () => {
+test('le mosse arrivano all\'host con il vero mittente, solo se il gioco è quello aperto', async () => {
   const room = await twoPlayers();
-  await startMatch(room, 1);
-  const { from } = await ask2(room.guest, room.host);
-  assert.equal(from, room.guestSeat.playerId);
+  await sync(room);
+  const received = next(room.host, 'receive_action');
+  room.guest.emit('send_action', { channel: 'game', game: 'drago', action: 'rollDice', args: [], seq: 7, from: room.hostSeat.playerId });
+  assert.equal((await received).from, room.guestSeat.playerId);
 
+  room.guest.emit('send_action', { channel: 'game', game: 'ludo', action: 'rollDice', args: [] });
   const stranger = await client();
-  stranger.emit('send_action', { code: room.code, action: 'ROLL_DICE' });
-  await silent(room.host, 'receive_action');
-
-  await startMatch(room, 0);
-  room.guest.emit('send_action', { action: 'ROLL_DICE' });
+  stranger.emit('send_action', { channel: 'game', game: 'drago', action: 'rollDice', args: [] });
   await silent(room.host, 'receive_action');
 });
-const ask2 = (from, to) => {
-  const received = next(to, 'receive_action');
-  from.emit('send_action', { action: 'ROLL_DICE' });
-  return received;
-};
+
+test('Signor Quest resta aperto mentre gli altri giochi cambiano', async () => {
+  const room = await twoPlayers();
+  await sync(room, { channel: 'quest', game: 'quest' });
+  await sync(room);
+  const closed = next(room.guest, 'channel_updated');
+  room.host.emit('close_channel', { channel: 'game' });
+  assert.deepEqual(await closed, { channel: 'game', data: null });
+  const { channels } = server.rooms.get(room.code);
+  assert.equal(channels.game, null);
+  assert.equal(channels.quest.game, 'quest');
+});
+
+test('ognuno riceve solo il suo segreto, e il salvataggio va solo a chi diventa host', async () => {
+  const room = await twoPlayers();
+  const { hostSeat, guestSeat, host, guest, code } = room;
+  const secrets = { [hostSeat.playerId]: 'missione di Ada', [guestSeat.playerId]: 'missione di Bob' };
+  const { data } = await sync(room, { secrets });
+  assert.equal(data.secret, 'missione di Bob');
+  assert.equal(data.save, null);
+  assert.equal(JSON.stringify(data).includes('Ada'), false);
+
+  const promoted = next(guest, 'new_host');
+  host.disconnect();
+  const { hostId, channels } = await promoted;
+  assert.equal(hostId, guestSeat.playerId);
+  assert.deepEqual(channels.game.save, { full: true });
+
+  const back = await client();
+  const seat = await ask(back, 'rejoin_room', { code, token: hostSeat.token }, 'joined_successfully');
+  assert.equal(seat.channels.game.secret, 'missione di Ada');
+  assert.equal(seat.channels.game.save, null);
+});
 
 test('solo l\'host può sincronizzare, espellere e chiudere', async () => {
   const { host, guest, hostSeat, code } = await twoPlayers();
-  guest.emit('sync_state', { state: { setup: false } });
+  guest.emit('sync_channel', { channel: 'game', game: 'drago', view: {} });
+  guest.emit('close_channel', { channel: 'game' });
   guest.emit('kick_player', { targetId: hostSeat.playerId });
   guest.emit('close_room', {});
   await silent(host, 'kicked');
-  assert.equal(server.rooms.get(code).state, null);
+  assert.equal(server.rooms.get(code).channels.game, null);
   assert.equal(server.rooms.get(code).players.length, 2);
 });
 
 test('chi cade conserva il posto e rientrando riceve lo stato', async () => {
   const room = await twoPlayers();
-  const state = await startMatch(room);
+  await sync(room);
   const updated = next(room.host, 'room_updated');
   room.guest.disconnect();
   assert.deepEqual((await updated).players.map((p) => p.connected), [true, false]);
@@ -127,7 +152,7 @@ test('chi cade conserva il posto e rientrando riceve lo stato', async () => {
   const back = await client();
   const seat = await ask(back, 'rejoin_room', { code: room.code, token: room.guestSeat.token }, 'joined_successfully');
   assert.equal(seat.playerId, room.guestSeat.playerId);
-  assert.deepEqual(seat.state, state);
+  assert.deepEqual(seat.channels.game.view, { turn: 1 });
 
   await new Promise((r) => setTimeout(r, GRACE_MS * 2));
   assert.equal(server.rooms.get(room.code).players.length, 2);
@@ -175,26 +200,27 @@ test('espulsione e chiusura avvisano gli altri', async () => {
   assert.equal(server.rooms.size, 0);
 });
 
-test('le trappole nascoste arrivano complete solo a chi diventa host', async () => {
-  const { host, guest, hostSeat, guestSeat, code } = await twoPlayers();
-  const state = { setup: false, playerIds: [], trapMode: 'NASCOSTA', traps: ['fullHouse', 'chance'] };
-  const received = next(guest, 'state_updated');
-  host.emit('sync_state', { state });
-  assert.deepEqual((await received).state.traps, ['hidden', 'hidden']);
-
-  const promoted = next(guest, 'state_updated');
-  host.disconnect();
-  assert.deepEqual((await promoted).state.traps, state.traps);
-
-  const back = await client();
-  const seat = await ask(back, 'rejoin_room', { code, token: hostSeat.token }, 'joined_successfully');
-  assert.equal(seat.hostId, guestSeat.playerId);
-  assert.deepEqual(seat.state.traps, ['hidden', 'hidden']);
-});
-
 test('troppi codici sbagliati chiudono la connessione', async () => {
   const socket = await client();
   const disconnected = next(socket, 'disconnect');
   for (let i = 0; i < 10; i++) socket.emit('join_room', { code: String(i), playerName: 'X' });
   await disconnected;
+});
+
+test('la stanza astemia la decide l\'host, e solo a giochi chiusi', async () => {
+  const host = await client();
+  const hostSeat = await ask(host, 'host_room', { playerName: 'Ada', sober: true }, 'room_created');
+  const guest = await client();
+  const guestSeat = await ask(guest, 'join_room', { code: hostSeat.code, playerName: 'Bob' }, 'joined_successfully');
+  assert.equal(guestSeat.sober, true);
+
+  const updated = next(guest, 'room_updated');
+  host.emit('set_sober', { sober: false });
+  assert.equal((await updated).sober, false);
+
+  guest.emit('set_sober', { sober: true }); // non è l'host
+  await sync({ host, guest });
+  host.emit('set_sober', { sober: true }); // c'è un gioco aperto
+  await silent(guest, 'room_updated');
+  assert.equal(server.rooms.get(hostSeat.code).sober, false);
 });

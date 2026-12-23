@@ -1,13 +1,16 @@
 import Modal from './Modal';
 
 // Cosa è successo e chi beve: caselle del Drago e carte della ruota.
-export default function EventModal({ icon, label, title, text, color, shake, closeLabel = 'Continua', onClose, children }) {
+// waitFor: online, il nome di chi deve chiudere la finestra al posto nostro.
+export default function EventModal({ icon, label, title, text, color, shake, closeLabel = 'Continua', waitFor, onClose, children }) {
   return (
     <Modal
       className="modal--event"
       color={color}
-      onClose={onClose}
-      actions={<button className="btn btn-primary btn-block" onClick={onClose}>{closeLabel}</button>}
+      onClose={waitFor ? undefined : onClose}
+      actions={waitFor
+        ? <p className="hint">⏳ Continua <b>{waitFor}</b></p>
+        : <button className="btn btn-primary btn-block" onClick={onClose}>{closeLabel}</button>}
     >
       <div className={`event-icon ${shake ? 'event-icon--shake' : ''}`}>{icon}</div>
       {label && <p className="event-label">{label}</p>}

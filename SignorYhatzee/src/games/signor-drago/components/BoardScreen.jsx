@@ -5,12 +5,14 @@ import GameHeader from '../../../components/GameHeader';
 import InfoButton from '../../../components/InfoButton';
 import InfoList from '../../../components/InfoList';
 import TurnBanner from '../../../components/TurnBanner';
-import { CELLS } from '../constants/cells';
-import { CELL_TYPES, EVENT_TITLES } from '../constants/cellTypes';
+import TurnNote from '../../../components/TurnNote';
+import { useSober } from '../../../utils/sober';
+import { cellsFor } from '../constants/cells';
+import { EVENT_TITLES, typeOf } from '../constants/cellTypes';
 import Board from './Board';
 
-function CellModal({ cell, saved = [], onClose }) {
-  const type = CELL_TYPES[cell.tipo] ?? CELL_TYPES.special;
+function CellModal({ cell, saved = [], waitFor, onClose }) {
+  const type = typeOf(cell, useSober());
   return (
     <EventModal
       icon={type.icon}
@@ -19,6 +21,7 @@ function CellModal({ cell, saved = [], onClose }) {
       text={cell.testo}
       color={type.color}
       shake={cell.tipo === 'drago' || cell.tipo === 'sfortuna'}
+      waitFor={waitFor}
       onClose={onClose}
     >
       {saved.length > 0 && <p className="event-text">🛡️ Squama di Drago: {saved.join(', ')} non {saved.length > 1 ? 'tornano' : 'torna'} indietro!</p>}
@@ -32,15 +35,17 @@ const remaining = (turnsLeft) =>
 export default function BoardScreen({ state, onExit }) {
   const {
     players, currentPlayerIndex, lastRoll, rolling, resolving,
-    activeCell, eventModalOpen, rollDice, closeEventModal, resetGame, lastingEffects, saves,
+    activeCell, eventModalOpen, rollDice, closeEventModal, resetGame, lastingEffects, saves, can,
   } = state;
+  const sober = useSober();
+  const cells = cellsFor(sober);
   const [inspectedCell, setInspectedCell] = useState(null);
   const { name, color } = players[currentPlayerIndex];
 
   const effects = lastingEffects.map((e) => ({
     key: `${e.player}-${e.cell}`,
-    title: `${players[e.player].name} · ${CELLS[e.cell - 1].nome}`,
-    text: CELLS[e.cell - 1].testo,
+    title: `${players[e.player].name} · ${cells[e.cell - 1].nome}`,
+    text: cells[e.cell - 1].testo,
     note: remaining(e.turnsLeft),
     color: players[e.player].color,
   }));
@@ -55,17 +60,18 @@ export default function BoardScreen({ state, onExit }) {
 
       <main className="app-main">
         <TurnBanner name={name} color={color} />
-        <Board players={players} onInspect={setInspectedCell} />
+        <TurnNote who={name} />
+        <Board cells={cells} sober={sober} players={players} onInspect={setInspectedCell} />
         <div className="roll-row">
           <Die value={lastRoll} rolling={rolling} color={color} />
-          <button className="btn btn-primary" onClick={rollDice} disabled={resolving || eventModalOpen}>
+          <button className="btn btn-primary" onClick={rollDice} disabled={resolving || eventModalOpen || !can('rollDice')}>
             {rolling ? '⏳ Lancio...' : '🎲 Tira il dado'}
           </button>
         </div>
       </main>
 
       {eventModalOpen && activeCell
-        ? <CellModal key={activeCell.numero} cell={activeCell} saved={saves.map((i) => players[i].name)} onClose={closeEventModal} />
+        ? <CellModal key={activeCell.numero} cell={activeCell} saved={saves.map((i) => players[i].name)} waitFor={can('closeEventModal') ? null : name} onClose={closeEventModal} />
         : inspectedCell && <CellModal cell={inspectedCell} onClose={() => setInspectedCell(null)} />}
     </div>
   );

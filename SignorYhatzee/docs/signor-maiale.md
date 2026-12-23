@@ -10,8 +10,9 @@ Stato: **sviluppato** in `src/games/signor-maiale`, con vendetta e doping.
 3. I maiali non scelti corrono lo stesso: sono i **randagi**.
 4. Si preme "Via!". A ogni giro tutti i maiali vivi avanzano di 1-3 caselle.
 5. Dopo il movimento, ogni maiale può incappare in un evento.
-6. Vince il primo che arriva al traguardo, da 15 a 50 caselle (di base 30). Se arrivano in più, conta chi è
-   andato più lontano; se sono ancora pari vincono insieme.
+6. Vince il primo che arriva al traguardo, da 15 a 50 caselle (di base 30). Se arrivano in più
+   nello stesso giro, i maiali scelti battono i randagi; tra pari conta chi è andato più lontano, poi chi era
+   davanti prima del giro. Pari in tutto, vincono insieme.
 
 ## Eventi
 
@@ -39,7 +40,8 @@ A ogni giro ogni maiale ha il 45% di probabilità di un evento:
 | ⭐ Stella | 1,5% | Il maiale non può più morire |
 
 Dal terzo giro, il 10% dei giri è una **catastrofe** al posto della corsa. Sale
-al 30% quando più di metà dei maiali vivi ha superato metà pista:
+al 30% quando più di metà dei maiali vivi ha superato metà pista; appena ne
+capita una così si torna al 10% fino alla fine:
 
 | Catastrofe | Effetto |
 |---|---|

@@ -266,6 +266,20 @@ describe('catastrofi', () => {
     expect(strikes(at(20, 18, 15, 2))).toBe(false);
   });
 
+  it('capitata una catastrofe al 30%, si torna alla probabilità normale', () => {
+    const at = (...list) => list.reduce((g, pos, i) => put(g, i, { pos }), { ...start(), round: 5 });
+    const calm = (game) => ({ ...game, queue: [], pigs: game.pigs.map((p) => ({ ...p, pos: 20 })) });
+    const struck = playRound(at(20, 18, 16, 2), seq(0.2));
+    expect(struck.lateStruck).toBe(true);
+    expect(playRound(calm(struck), seq(0.2)).disaster).toBe(null);
+    expect(playRound(calm(struck), seq(0.05)).disaster).not.toBe(null);
+    // Una capitata prima di metà pista non toglie il 30% al finale
+    const early = playRound(at(6, 5, 4, 2), seq(0.05));
+    expect(early.disaster).not.toBe(null);
+    expect(early.lateStruck).toBe(false);
+    expect(playRound(calm(early), seq(0.2)).disaster).not.toBe(null);
+  });
+
   it('lo schiocco ne elimina metà', () => {
     expect(deadIn(runDisaster(spread(), 'snap'))).toHaveLength(2);
   });
@@ -320,7 +334,21 @@ describe('arrivo', () => {
     expect(at(40)).toEqual([]);
   });
 
-  it('a pari distanza vincono insieme', () => {
+  it('nello stesso giro un maiale scelto batte un randagio, anche più lontano', () => {
+    const at = (stray) => runRound(put(put(start(), 0, { pos: FINISH - 1 }), 3, { pos: FINISH - 1 }), seq(0, ...QUIET, ...QUIET, stray));
+    expect(at(0).winners).toEqual([0]);
+    expect(at(0.99).pigs[3].pos).toBeGreaterThan(at(0.99).pigs[0].pos);
+    expect(at(0.99).winners).toEqual([0]);
+    expect(at(0.99).queue).toEqual([{ type: 'give', from: 0, left: 3, win: true }]);
+  });
+
+  it('a pari distanza vince chi era davanti prima del giro', () => {
+    const game = runRound(put(put(start(), 0, { pos: FINISH - 2 }), 1, { pos: FINISH - 1 }), seq(0.5, 0, ...QUIET, ...QUIET));
+    expect(game.pigs[0].pos).toBe(game.pigs[1].pos);
+    expect(game.winners).toEqual([1]);
+  });
+
+  it('pari in tutto, vincono insieme', () => {
     const game = runRound(put(put(start(), 0, { pos: FINISH - 1 }), 1, { pos: FINISH - 1 }), seq(0, 0, ...QUIET, ...QUIET));
     expect(game.winners).toEqual([0, 1]);
   });

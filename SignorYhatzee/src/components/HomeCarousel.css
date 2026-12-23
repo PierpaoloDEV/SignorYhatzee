@@ -15,6 +15,9 @@
   overflow: hidden;
 }
 
+/* Sotto all'interruttore, vicina: così la home sta intera anche sui telefoni bassi */
+.sober-line { margin-top: -16px; }
+
 /* ── Edge fade masks ─────────────────────────────── */
 .carousel-fade {
   position: absolute;
@@ -128,3 +131,4 @@
 .carousel-dot:hover:not(.active) {
   background: rgba(255, 255, 255, 0.35);
 }
+.online-btn { margin-top: 20px; }

@@ -9,7 +9,7 @@ const EVENT_CHANCE = 0.45;
 const SHOT_CHANCE = 1 / 3; // che un arresto finisca male
 const BLAST = 4; // caselle di volo col petardo
 const DISASTER_CHANCE = 0.1; // a giro, dopo i giri sicuri
-const LATE_DISASTER_CHANCE = 0.3; // quando più di metà dei maiali vivi ha passato metà pista
+const LATE_DISASTER_CHANCE = 0.3; // quando più di metà dei maiali vivi ha passato metà pista, finché non ne capita una
 const NUKE_KILLS = 0.75; // probabilità di morte per ogni maiale
 const NEAR = 2; // caselle di raggio del meteorite e della puzza
 const WAVE = 3; // caselle perse con tsunami e risse
@@ -35,6 +35,7 @@ const EVENTS = [
   [0.985, 'toast'], // bevono tutti quelli col maiale vivo
   [1, 'star'], // raro: non può più morire
 ];
+const DRINK_EVENTS = ['drink', 'give', 'love', 'toast']; // servono solo a bere: da astemi non succede niente
 const PAIR_EVENTS = ['portal', 'love', 'fight', 'fart', 'magnet', 'lane']; // coinvolgono altri maiali
 
 // Peso di ogni catastrofe tra quelle possibili in quel momento
@@ -54,6 +55,8 @@ export const ufoRange = (finish) => Math.round(finish / 3);
 // In che corsia corre: la sua, o quella di chi lo ospita
 export const laneOf = (game, pig) => game.pigs[pig].lane ?? pig;
 export const pickingPlayer = (game) => game.players.findIndex((p) => p.pig === null);
+// Online fa partire il giro, e chiude le finestre per tutti, un giocatore diverso ogni volta
+export const starterOf = (game) => game.players[game.round % game.players.length];
 export const canAct = (game) => game.screen === 'race' && game.queue.length === 0;
 
 // Quali maiali corrono, a caso ma nell'ordine dell'elenco
@@ -63,18 +66,20 @@ function drawPigs(count, random) {
   return ids;
 }
 
-export function newRace({ playerNames, pigCount, finish = DEFAULT_FINISH }, random = Math.random) {
+export function newRace({ playerNames, pigCount, finish = DEFAULT_FINISH, sober = false }, random = Math.random) {
   return {
     screen: 'pick',
     playerNames,
     pigCount,
     finish, // caselle fino al traguardo
+    sober, // nessuno beve e nessuno offre
     // doped e avenged: doping e vendetta valgono una volta per corsa
     players: playerNames.map((name) => ({ name, pig: null, doped: false, avenged: false, drunk: 0, given: 0 })),
     pigs: drawPigs(pigCount, random).map((id) => ({ id, pos: 0, death: null, deathRound: null, state: null, lane: null, mutant: false, zombie: false, star: false })),
     round: 0,
     disaster: null, // catastrofe dell'ultimo giro
     nuked: false, // al massimo un'atomica per corsa
+    lateStruck: false, // già capitata la catastrofe del finale: si torna alla probabilità normale
     log: [], // cosa è successo ai maiali nell'ultimo giro: [{ pig, type }]
     runPos: [], // dove erano arrivati correndo, prima degli eventi
     queue: [], // finestre da mostrare, una alla volta
@@ -85,12 +90,13 @@ export function newRace({ playerNames, pigCount, finish = DEFAULT_FINISH }, rand
 const patchAt = (list, index, patch) => list.map((item, i) => (i === index ? { ...item, ...patch } : item));
 
 function drink(game, sips) {
+  if (game.sober) return game;
   return { ...game, players: game.players.map((p, i) => ({ ...p, drunk: p.drunk + (sips[i] ?? 0) })) };
 }
 
-export function pickPig(game, pig) {
-  const player = pickingPlayer(game);
-  if (game.screen !== 'pick' || player < 0 || !game.pigs[pig]) return game;
+// Online ognuno sceglie per sé, e può cambiare idea finché non hanno scelto tutti
+export function pickPig(game, pig, player = pickingPlayer(game)) {
+  if (game.screen !== 'pick' || !game.players[player] || !game.pigs[pig]) return game;
   const next = { ...game, players: patchAt(game.players, player, { pig }) };
   return pickingPlayer(next) < 0 ? { ...next, screen: 'race' } : next;
 }
@@ -102,6 +108,19 @@ export function undoPick(game) {
 }
 
 const isStray = (game, pig) => ownersOf(game, pig).length === 0;
+// Chi ha tagliato il traguardo
+export const crossedBy = ({ finish }, pigs) => pigs.flatMap((p, i) => (isAlive(p) && p.pos >= finish ? [i] : []));
+
+// Se arrivano in più nello stesso giro: prima i maiali scelti, poi chi è andato
+// più lontano, poi chi era davanti prima del giro. Pari in tutto, vincono insieme.
+function photoFinish(game, pigs) {
+  const criteria = [(i) => (isStray(game, i) ? 0 : 1), (i) => pigs[i].pos, (i) => game.pigs[i].pos];
+  return criteria.reduce((left, score) => {
+    const best = Math.max(...left.map(score));
+    return left.filter((i) => score(i) === best);
+  }, crossedBy(game, pigs));
+}
+
 export const deadStrays = (game, log = game.log) => log.filter((l) => l.type === 'death' && isStray(game, l.pig)).map((l) => l.pig);
 
 // Quando schiatta un randagio bevono tutti 1 sorso in suo onore, uno solo anche se sono di più
@@ -168,6 +187,7 @@ export function runRound(game, random = Math.random) {
     const roll = random();
     let type = EVENTS.find(([limit]) => roll < limit)[1];
     if (type === 'death' && !canDie(pig)) type = 'drink';
+    if (game.sober && DRINK_EVENTS.includes(type)) return;
     if (PAIR_EVENTS.includes(type) && aliveCount() === 1) type = 'boost';
     if (type === 'lane' && isHost(i)) type = 'boost'; // ha già un ospite
 
@@ -272,25 +292,24 @@ export function runRound(game, random = Math.random) {
     }
   }
   honorStrays(game, log, sips);
-  if (Object.keys(sips).length > 0) queue.push({ type: 'drink', sips });
+  if (!game.sober && Object.keys(sips).length > 0) queue.push({ type: 'drink', sips });
   queue.push(...gifts);
 
-  // Al traguardo in più di uno: vince chi è andato più lontano
-  const best = Math.max(...pigs.filter(isAlive).map((p) => p.pos));
-  const winners = best >= game.finish ? pigs.flatMap((p, i) => (isAlive(p) && p.pos === best ? [i] : [])) : [];
+  const winners = photoFinish(game, pigs);
   let next = drink(drink({ ...game, pigs, round, log, runPos, winners, disaster: null }, penalties), sips);
 
   if (winners.length > 0) {
     const champions = winners.flatMap((pig) => ownersOf(game, pig));
     if (champions.length > 0) {
-      queue.push(...champions.map((from) => ({ type: 'give', from, left: WIN_SIPS, win: true })));
+      if (!game.sober) queue.push(...champions.map((from) => ({ type: 'give', from, left: WIN_SIPS, win: true })));
     } else {
       const all = Object.fromEntries(everyone.map((i) => [i, 1]));
       queue.push({ type: 'strayWin' });
       next = drink(next, all);
     }
   }
-  return { ...next, queue };
+  // Senza sorsi da assegnare può non restare nessuna finestra prima della classifica
+  return { ...next, queue, screen: queue.length === 0 && winners.length > 0 ? 'over' : next.screen };
 }
 
 function shuffle(list, random) {
@@ -411,7 +430,7 @@ export function runDisaster(game, kind, random = Math.random) {
     runPos: game.pigs.map((p) => p.pos),
     disaster: kind,
     nuked: game.nuked || kind === 'nuke',
-    queue: [{ type: 'disaster', kind, sips }],
+    queue: [{ type: 'disaster', kind, sips: game.sober ? {} : sips }],
   };
 }
 
@@ -440,11 +459,15 @@ function possibleDisasters({ pigs, nuked }) {
   return Object.keys(possible).flatMap((kind) => (possible[kind] ? Array(DISASTER_WEIGHTS[kind]).fill(kind) : []));
 }
 
-function disasterChance({ pigs, round, finish }) {
-  if (round < SAFE_ROUNDS) return 0;
+// Catastrofi più frequenti nel finale, fino alla prima che capita
+function isLate({ pigs, finish, lateStruck }) {
   const alive = pigs.filter(isAlive);
-  const late = alive.filter((p) => p.pos > finish / 2).length > alive.length / 2;
-  return late ? LATE_DISASTER_CHANCE : DISASTER_CHANCE;
+  return !lateStruck && alive.filter((p) => p.pos > finish / 2).length > alive.length / 2;
+}
+
+function disasterChance(game) {
+  if (game.round < SAFE_ROUNDS) return 0;
+  return isLate(game) ? LATE_DISASTER_CHANCE : DISASTER_CHANCE;
 }
 
 // Un giro: quasi sempre si corre, ogni tanto succede una catastrofe
@@ -452,7 +475,8 @@ export function playRound(game, random = Math.random) {
   if (!canAct(game)) return game;
   if (random() < disasterChance(game)) {
     const kinds = possibleDisasters(game);
-    return runDisaster(game, kinds[Math.floor(random() * kinds.length)], random);
+    const next = runDisaster(game, kinds[Math.floor(random() * kinds.length)], random);
+    return isLate(game) ? { ...next, lateStruck: true } : next;
   }
   return runRound(game, random);
 }

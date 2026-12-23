@@ -5,7 +5,7 @@ import { SHIFT, canAvenge, canDope, isAlive, isDying, pigOf } from '../utils/eng
 
 // Doping (maiale vivo) e vendetta (maiale morto), una volta per corsa ciascuno.
 export default function Powers({ state }) {
-  const { game, phase, dope, avenge } = state;
+  const { game, phase, dope, avenge, can } = state;
   const [active, setActive] = useState(null); // giocatore che sta usando il potere
   const close = () => setActive(null);
   const player = active === null ? null : game.players[active];
@@ -20,7 +20,7 @@ export default function Powers({ state }) {
               key={p.name}
               className="power"
               style={{ '--pig-color': pigOf(game, p.pig).color }}
-              disabled={phase !== null || !(canDope(game, i) || canAvenge(game, i))}
+              disabled={!can('dope', i) || phase !== null || !(canDope(game, i) || canAvenge(game, i))}
               aria-label={`${p.name}: ${alive ? 'doping' : 'vendetta'}`}
               onClick={() => setActive(i)}
             >
@@ -33,8 +33,8 @@ export default function Powers({ state }) {
       {player && canDope(game, active) && (
         <ConfirmModal
           title={`💉 ${player.name}, doping?`}
-          text={`Bevi 1 sorso e ${pigOf(game, player.pig).name} avanza di ${SHIFT} caselle. Vale una volta per corsa.`}
-          confirmLabel="Bevo!"
+          text={`${game.sober ? '' : 'Bevi 1 sorso e '}${pigOf(game, player.pig).name} avanza di ${SHIFT} caselle. Vale una volta per corsa.`}
+          confirmLabel={game.sober ? 'Dopalo' : 'Bevo!'}
           onConfirm={() => { dope(active); close(); }}
           onCancel={close}
         />

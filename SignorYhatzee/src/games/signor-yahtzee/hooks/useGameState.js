@@ -4,6 +4,7 @@ import { calculateScore, rollRandom, getCounts, hasOfAKind, isGameComplete, reso
 import { triggerHaptic } from "../utils/haptics";
 import { shuffle, uniqueNames } from "../../../utils/players";
 import { useAutosave } from "../../../hooks/useAutosave";
+import { saveName } from "../../../utils/sober";
 import { clear } from "../../../utils/storage";
 
 const FRESH_DICE = [1, 1, 1, 1, 1];
@@ -20,12 +21,14 @@ const validOption = (options, value, fallback) => (options.some((o) => o.v === v
 
 /**
  * Stato e regole della partita.
- * - multiplayer: valore di useMultiplayer se si gioca online, altrimenti null.
+ * - multiplayer: la stanza (vedi YahtzeeGame) se si gioca online, altrimenti null.
  *   Online l'host esegue le regole e invia lo stato; gli altri lo ricevono e
  *   gli mandano le proprie mosse.
  * - saved: partita locale da riprendere, se c'è.
+ * - sober: Yahtzee classico. Scommesse, trappole e regole speciali servono solo
+ *   a far bere, quindi da astemi non ci sono.
  */
-export function useGameState(multiplayer = null, saved = null) {
+export function useGameState(multiplayer = null, saved = null, sober = false) {
   const isHost = !!multiplayer?.isHost;
   const isGuest = !!multiplayer && !isHost;
   const myId = multiplayer?.playerId ?? null;
@@ -37,10 +40,13 @@ export function useGameState(multiplayer = null, saved = null) {
   const [playerNames, setPlayerNames] = useState(["", "", "", ""]);
   const [players, setPlayers] = useState(init.players ?? []);
   const [playerIds, setPlayerIds] = useState([]);
-  const [betMode, setBetMode] = useState(init.betMode ?? "SCELTA");
-  const [trapMode, setTrapMode] = useState(init.trapMode ?? "VISIBILE");
+  const [betChoice, setBetMode] = useState(init.betMode ?? "SCELTA");
+  const [trapChoice, setTrapMode] = useState(init.trapMode ?? "VISIBILE");
   const [betWithTrap, setBetWithTrap] = useState(init.betWithTrap ?? false);
-  const [rulesMode, setRulesMode] = useState(init.rulesMode ?? "SOLO_YAHTZEE");
+  const [rulesChoice, setRulesMode] = useState(init.rulesMode ?? "SOLO_YAHTZEE");
+  const betMode = sober ? "NO" : betChoice;
+  const trapMode = sober ? "NO" : trapChoice;
+  const rulesMode = sober ? "SOLO_YAHTZEE" : rulesChoice;
   const [roundCount, setRoundCount] = useState(init.roundCount ?? 0);
 
   const [dice, setDice] = useState(init.dice ?? FRESH_DICE);
@@ -72,7 +78,7 @@ export function useGameState(multiplayer = null, saved = null) {
     setup, players, playerIds, betMode, trapMode, betWithTrap, rulesMode, roundCount,
     dice, held, rollsLeft, player, scores, rolling, popup, popupDrinkers, pending,
     bet, traps, activeRules, triggeredRulesThisTurn, lastPlayedCategory, drinkStats,
-    showTrapModal, showRuleModal, showPlayerPicker,
+    showTrapModal, showRuleModal, showPlayerPicker, playerNames,
   };
 
   // --- SINCRONIZZAZIONE ---
@@ -108,6 +114,7 @@ export function useGameState(multiplayer = null, saved = null) {
     setShowTrapModal(!!received.showTrapModal);
     setShowRuleModal(!!received.showRuleModal);
     setShowPlayerPicker(!!received.showPlayerPicker);
+    if (Array.isArray(received.playerNames)) setPlayerNames(received.playerNames);
   }
 
   // Se si diventa host a metà lancio, il timer era sul telefono del vecchio
@@ -508,6 +515,17 @@ export function useGameState(multiplayer = null, saved = null) {
     });
     setScores(newScores);
 
+    if (sober) {
+      setShowBetModal(false);
+      const news = [
+        bonusAchieved && "🎉 BONUS SBLOCCATO!\n+35 punti",
+        isExtraYahtzee && "🎲 UN ALTRO YAHTZEE!\n+100 punti",
+      ].filter(Boolean);
+      if (news.length > 0) setPopup(news.join("\n\n"));
+      else proceed(NOTHING_PENDING, newScores);
+      return;
+    }
+
     // Build drinkers map for popup header
     const drinkers = {};
     const addDrinkerToMap = (name, count = 1) => { 
@@ -781,7 +799,7 @@ export function useGameState(multiplayer = null, saved = null) {
     setLastPlayedCategory(null);
     setDrinkStats({});
     setShowManagementModal(false);
-    if (!multiplayer) clear("yahtzee");
+    if (!multiplayer) clear(saveName("yahtzee", sober));
   };
 
   const dropPlayer = (idx) => {

@@ -4,33 +4,42 @@ import cors from 'cors';
 import express from 'express';
 import { Server } from 'socket.io';
 
-const MAX_PLAYERS = 8;
+const MAX_PLAYERS = 12;
 const MAX_ROOMS = 5000;
 const MAX_NAME_LENGTH = 16;
 const MAX_FAILED_JOINS = 10; // per connessione: frena chi prova codici a caso
-const ACTIONS = new Set([
-  'ROLL_DICE', 'TOGGLE_HOLD', 'SELECT_CATEGORY', 'CLOSE_POPUP',
-  'SELECT_TRAP', 'PLACE_BET', 'APPLY_RULE', 'PICKER_DONE',
-]);
+// Il gioco in corso e, in sottofondo, Signor Quest
+const CHANNELS = ['game', 'quest'];
 
 const isObject = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
 const cleanName = (v) => (typeof v === 'string' ? v.trim().slice(0, MAX_NAME_LENGTH) : '');
 
-// Con le trappole nascoste solo l'host riceve le caselle: gli altri vedono
-// quante sono. Il server conserva lo stato completo per il prossimo host.
-const visibleState = (state) =>
-  state?.trapMode === 'NASCOSTA' && Array.isArray(state.traps)
-    ? { ...state, traps: state.traps.map(() => 'hidden') }
-    : state;
+const isShortText = (v) => typeof v === 'string' && v.length > 0 && v.length <= 40;
+
+// Cosa riceve un giocatore di un canale: la vista comune e il suo segreto.
+// Il salvataggio completo va solo all'host, che deve poter continuare la partita.
+const channelFor = (channel, playerId, isHost) => channel && {
+  game: channel.game,
+  view: channel.view,
+  seq: channel.seq,
+  secret: Object.hasOwn(channel.secrets, playerId) ? channel.secrets[playerId] : null,
+  save: isHost ? channel.save : null,
+};
+const channelsFor = (room, playerId) => Object.fromEntries(
+  CHANNELS.map((name) => [name, channelFor(room.channels[name], playerId, room.hostId === playerId) ?? null]),
+);
 
 /**
- * Stanza: { hostId, players: [{ id, token, name, socketId, timer }], state }
+ * Stanza: { hostId, sober, players: [{ id, token, name, socketId, timer }], channels }
  * - `id` è pubblico; `token` è segreto e serve a riprendersi il posto.
  * - `socketId` è null mentre il giocatore è disconnesso: il posto resta suo
  *   per `graceMs`, poi viene rimosso.
- * - `state` è l'ultimo stato inviato dall'host, usato per chi rientra.
+ * - `sober`: stanza astemia, i giochi tolgono le regole sul bere.
+ * - `channels`: { game, quest }, ognuno null o { game, view, seq, secrets, save },
+ *   come li ha inviati l'host. Il server non conosce le regole dei giochi:
+ *   è l'host a controllare che ogni mossa sia permessa.
  */
-export function createGameServer({ corsOrigin = '*', graceMs = 120_000 } = {}) {
+export function createGameServer({ corsOrigin = '*', graceMs = 3 * 60 * 60_000 } = {}) {
   const app = express();
   app.use(cors({ origin: corsOrigin }));
   app.get('/', (_req, res) => res.send('SignorYahtzee server OK'));
@@ -38,7 +47,7 @@ export function createGameServer({ corsOrigin = '*', graceMs = 120_000 } = {}) {
   const httpServer = createServer(app);
   const io = new Server(httpServer, {
     cors: { origin: corsOrigin, methods: ['GET', 'POST'] },
-    maxHttpBufferSize: 100_000,
+    maxHttpBufferSize: 300_000,
   });
   const rooms = new Map();
 
@@ -46,7 +55,7 @@ export function createGameServer({ corsOrigin = '*', graceMs = 120_000 } = {}) {
     room.players.map(({ id, name, socketId }) => ({ id, name, connected: socketId !== null }));
 
   const broadcast = (code, room) =>
-    io.to(code).emit('room_updated', { players: publicPlayers(room), hostId: room.hostId });
+    io.to(code).emit('room_updated', { players: publicPlayers(room), hostId: room.hostId, sober: room.sober });
 
   const fail = (socket, message) => socket.emit('error_message', { message });
 
@@ -69,8 +78,7 @@ export function createGameServer({ corsOrigin = '*', graceMs = 120_000 } = {}) {
     const next = room.players.find((p) => p.socketId);
     if (!next) return;
     room.hostId = next.id;
-    if (room.state) io.to(next.socketId).emit('state_updated', { state: room.state });
-    io.to(next.socketId).emit('new_host', { message });
+    io.to(next.socketId).emit('new_host', { message, hostId: next.id, channels: channelsFor(room, next.id) });
   };
 
   const removePlayer = (code, playerId, hostMessage) => {
@@ -100,7 +108,8 @@ export function createGameServer({ corsOrigin = '*', graceMs = 120_000 } = {}) {
       token: player.token,
       players: publicPlayers(room),
       hostId: room.hostId,
-      state: room.hostId === player.id ? room.state : visibleState(room.state),
+      sober: room.sober,
+      channels: channelsFor(room, player.id),
     });
     broadcast(code, room);
   };
@@ -145,14 +154,14 @@ export function createGameServer({ corsOrigin = '*', graceMs = 120_000 } = {}) {
       if (socket.data.failedJoins >= MAX_FAILED_JOINS) socket.disconnect(true);
     };
 
-    on('host_room', ({ playerName }) => {
+    on('host_room', ({ playerName, sober }) => {
       const name = cleanName(playerName);
       if (!name) return fail(socket, 'Inserisci un nome!');
       if (rooms.size >= MAX_ROOMS) return fail(socket, 'Troppe stanze aperte, riprova più tardi.');
       leave(socket);
       const code = newRoomCode();
       const player = createPlayer(name);
-      const room = { hostId: player.id, players: [player], state: null };
+      const room = { hostId: player.id, sober: sober === true, players: [player], channels: { game: null, quest: null } };
       rooms.set(code, room);
       seat(socket, code, room, player, 'room_created');
     });
@@ -163,7 +172,6 @@ export function createGameServer({ corsOrigin = '*', graceMs = 120_000 } = {}) {
       const room = rooms.get(code);
       if (!room) return failJoin('error_message', { message: 'Stanza non trovata!' });
       if (socket.data.code === code) return;
-      if (room.state?.setup === false) return fail(socket, 'La partita è già iniziata!');
       if (room.players.some((p) => p.name.toLowerCase() === name.toLowerCase())) {
         return fail(socket, 'Questo nome è già in uso nella stanza!');
       }
@@ -208,26 +216,50 @@ export function createGameServer({ corsOrigin = '*', graceMs = 120_000 } = {}) {
         const member = socketId && io.sockets.sockets.get(socketId);
         if (!member) return;
         unseat(member);
-        if (member !== socket) member.emit('kicked', { message: "L'host ha chiuso la partita." });
+        if (member !== socket) member.emit('kicked', { message: "L'host ha chiuso la stanza." });
       });
       deleteRoom(me.code);
     });
 
-    on('sync_state', ({ state }) => {
+    // Host, a giochi chiusi: con le partite in corso le regole non si cambiano
+    on('set_sober', ({ sober }) => {
       const me = current();
-      if (!me?.isHost || !isObject(state)) return;
-      me.room.state = state;
-      socket.to(me.code).emit('state_updated', { state: visibleState(state) });
+      if (!me?.isHost || CHANNELS.some((name) => me.room.channels[name])) return;
+      me.room.sober = sober === true;
+      broadcast(me.code, me.room);
     });
 
-    on('send_action', ({ action, payload }) => {
+    // Host: apre un canale o ne aggiorna lo stato
+    on('sync_channel', ({ channel, game, view, seq, secrets, save }) => {
       const me = current();
-      if (!me || !ACTIONS.has(action)) return;
-      // Può muovere solo il giocatore di turno.
-      const { playerIds, player } = me.room.state || {};
-      if (!Array.isArray(playerIds) || playerIds[player] !== me.player.id) return;
+      if (!me?.isHost || !CHANNELS.includes(channel) || !isShortText(game)) return;
+      const next = {
+        game,
+        view: isObject(view) ? view : null,
+        seq: Number.isFinite(seq) ? seq : 0,
+        secrets: isObject(secrets) ? secrets : {},
+        save: isObject(save) ? save : null,
+      };
+      me.room.channels[channel] = next;
+      me.room.players.forEach(({ id, socketId }) => {
+        if (!socketId || id === me.player.id) return;
+        io.to(socketId).emit('channel_updated', { channel, data: channelFor(next, id, false) });
+      });
+    });
+
+    on('close_channel', ({ channel }) => {
+      const me = current();
+      if (!me?.isHost || !CHANNELS.includes(channel)) return;
+      me.room.channels[channel] = null;
+      socket.to(me.code).emit('channel_updated', { channel, data: null });
+    });
+
+    on('send_action', ({ channel, game, action, args, seq }) => {
+      const me = current();
+      if (!me || !CHANNELS.includes(channel) || !isShortText(action) || !Array.isArray(args) || args.length > 5) return;
+      if (me.room.channels[channel]?.game !== game) return;
       const host = me.room.players.find((p) => p.id === me.room.hostId);
-      if (host?.socketId) io.to(host.socketId).emit('receive_action', { action, payload, from: me.player.id });
+      if (host?.socketId) io.to(host.socketId).emit('receive_action', { channel, game, action, args, seq, from: me.player.id });
     });
 
     socket.on('disconnect', () => {

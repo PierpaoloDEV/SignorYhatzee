@@ -4,30 +4,34 @@ import InfoButton from "../../../components/InfoButton";
 import InfoList from "../../../components/InfoList";
 import Modal from "../../../components/Modal";
 import TurnBanner from "../../../components/TurnBanner";
+import TurnNote from "../../../components/TurnNote";
+import { forMode, useSober } from "../../../utils/sober";
 import { COLOR_EMOJIS, COLOR_HEX, nameOf } from "../utils/engine";
 import Board from "./Board";
 
 const RULES = [
-  { title: "Turni passivi", text: "Ogni tre turni senza pedine in campo (quindi solo in casa o nel traguardo): BEVI! 🍺" },
-  { title: "Dado 6", text: "Scegli chi beve e ritiri il dado! 🍻" },
-  { title: "Tre volte 6", text: "Se fai 6 per 3 volte di fila, il tuo turno termina immediatamente e BEVI x3! 🍺🍺🍺" },
-  { title: "Mangiare", text: "Se mangi qualcuno lo fai bere x2! 🍺🍺" },
-  { title: "Casella Sicura (⭐)", text: "Se vai su una casella sicura sei immune alle bevute." },
-  { title: "Traguardo (🏁)", text: "Se una pedina arriva al traguardo bevono tutti tranne te! 🥂" },
+  { title: "Turni passivi", text: "Ogni tre turni senza pedine in campo (quindi solo in casa o nel traguardo): BEVI! 🍺", sober: null },
+  { title: "Dado 6", text: "Scegli chi beve e ritiri il dado! 🍻", sober: "Serve per far uscire una pedina di casa, e ritiri il dado." },
+  { title: "Tre volte 6", text: "Se fai 6 per 3 volte di fila, il tuo turno termina immediatamente e BEVI x3! 🍺🍺🍺", sober: "Se fai 6 per 3 volte di fila, il tuo turno termina immediatamente." },
+  { title: "Mangiare", text: "Se mangi qualcuno lo fai bere x2! 🍺🍺", sober: "Se finisci sulla casella di un avversario, la sua pedina torna a casa e tu ritiri il dado, se in questo turno non hai già rilanciato due volte." },
+  { title: "Casella Sicura (⭐)", text: "Se vai su una casella sicura sei immune alle bevute.", sober: "Su una casella sicura nessuno può mangiarti." },
+  { title: "Traguardo (🏁)", text: "Se una pedina arriva al traguardo bevono tutti tranne te! 🥂", sober: "Va centrato con il numero esatto. Vince chi ci porta per primo tutte le pedine." },
 ];
 
 export default function BoardScreen({ state, onExit }) {
   const {
     color, tokens, diceValues, usedDice, activeDieIndex, setActiveDie, rolling, hasRolled, extraRoll,
-    selectableTokens, captureMsg, finishOrder, rollDice, handleTokenClick, resetGame, popup, handleClosePopup,
+    selectableTokens, captureMsg, finishOrder, rollDice, handleTokenClick, resetGame, popup, handleClosePopup, can,
   } = state;
+  const sober = useSober();
   const hex = COLOR_HEX[color];
-  const choosing = selectableTokens.length > 0 && hasRolled;
+  const mine = can("rollDice");
+  const choosing = selectableTokens.length > 0 && hasRolled && mine;
 
   return (
     <div className="app">
       <GameHeader game="ludo" onBack={onExit} onNewGame={resetGame}>
-        <InfoButton title="Regole di gioco"><InfoList items={RULES} /></InfoButton>
+        <InfoButton title="Regole di gioco"><InfoList items={forMode(RULES, sober)} /></InfoButton>
       </GameHeader>
 
       <main className="app-main">
@@ -35,8 +39,9 @@ export default function BoardScreen({ state, onExit }) {
           {extraRoll && <span className="ludo-badge">🎲 Rilancia!</span>}
           {finishOrder.length > 0 && <small>Arrivati: {finishOrder.map((c) => COLOR_EMOJIS[c]).join(" ")}</small>}
         </TurnBanner>
+        <TurnNote who={nameOf(state, color)} />
 
-        <Board tokens={tokens} selectableTokens={selectableTokens} onTokenClick={handleTokenClick} />
+        <Board tokens={tokens} selectableTokens={mine ? selectableTokens : []} onTokenClick={handleTokenClick} />
 
         <p className="hint ludo-message">
           {choosing ? "👆 Tocca una pedina evidenziata per muoverla" : captureMsg}
@@ -58,15 +63,19 @@ export default function BoardScreen({ state, onExit }) {
               );
             })}
           </div>
-          <button className="btn btn-primary" disabled={rolling || hasRolled} onClick={rollDice}>
+          <button className="btn btn-primary" disabled={rolling || hasRolled || !mine} onClick={rollDice}>
             {rolling ? "⏳ Lancio..." : "🎲 Tira il dado"}
           </button>
         </div>
       </main>
 
       {popup && (
-        <Modal actions={<button className="btn btn-gold btn-block" onClick={handleClosePopup}>✅ Continua</button>}>
-          <p className="modal-text">🍻 {popup}</p>
+        <Modal
+          actions={mine
+            ? <button className="btn btn-gold btn-block" onClick={handleClosePopup}>✅ Continua</button>
+            : <p className="hint">⏳ Continua <b>{nameOf(state, color)}</b></p>}
+        >
+          <p className="modal-text">{!sober && "🍻 "}{popup}</p>
         </Modal>
       )}
     </div>

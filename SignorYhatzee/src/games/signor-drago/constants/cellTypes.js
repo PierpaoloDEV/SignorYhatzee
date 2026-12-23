@@ -1,4 +1,4 @@
-export const CELL_TYPES = {
+const CELL_TYPES = {
   inizio: { label: 'Partenza', icon: '🚩', color: '#22c55e' },
   fine: { label: 'Vittoria', icon: '🏆', color: '#fbbf24' },
   drago: { label: 'Drago', icon: '🐉', color: '#ef4444' },
@@ -11,6 +11,9 @@ export const CELL_TYPES = {
   regola: { label: 'Regola', icon: '📜', color: '#84cc16' },
   special: { label: 'Speciale', icon: '⭐', color: '#eab308' },
 };
+
+const SOBER_TYPES = { ...CELL_TYPES, sorso: { label: 'Tappa', icon: '👣', color: '#f97316' } };
+export const typeOf = ({ tipo }, sober) => (sober ? SOBER_TYPES : CELL_TYPES)[tipo] ?? CELL_TYPES.special;
 
 export const EVENT_TITLES = {
   inizio: 'SI PARTE!',

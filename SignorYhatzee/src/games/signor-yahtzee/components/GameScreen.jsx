@@ -1,5 +1,3 @@
-import { useState } from "react";
-import ConfirmModal from "../../../components/ConfirmModal";
 import GameHeader from "../../../components/GameHeader";
 import InfoList from "../../../components/InfoList";
 import TurnBanner from "../../../components/TurnBanner";
@@ -25,21 +23,15 @@ function chaosCountdown(rulesMode, roundCount) {
   return remaining === 1 ? " · 🔥 Caos al prossimo giro!" : ` · 🔥 Caos tra ${remaining} giri`;
 }
 
-export default function GameScreen({ state, onLeave, onClose, onExit }) {
+export default function GameScreen({ state, onExit }) {
   const {
     players, player, rollsLeft, bet, betWithTrap, traps, trapMode, yahtzeeRoll, activeRules, totalScore,
     showManagementModal, setShowManagementModal, isMultiplayer, isHost, isMyTurn, currentIsOffline, roundCount, rulesMode,
   } = state;
-  const [leaving, setLeaving] = useState(false);
 
   return (
     <div className="app game-screen">
-      {/* In locale si esce subito: la partita resta salvata */}
-      <GameHeader
-        game="yahtzee"
-        onBack={isMultiplayer ? () => setLeaving(true) : onExit}
-        backLabel={isMultiplayer ? "Esci dalla stanza" : "Altri giochi"}
-      >
+      <GameHeader game="yahtzee" onBack={onExit}>
         <RulesInfo state={state} />
         {(!isMultiplayer || isHost) && (
           <button className="icon-btn" onClick={() => setShowManagementModal(true)} aria-label="Gestione partita" title="Gestione partita">⚙️</button>
@@ -84,17 +76,8 @@ export default function GameScreen({ state, onLeave, onClose, onExit }) {
       <BetModal state={state} />
       {state.showTrapModal && <TrapModal state={state} />}
       {state.showRuleModal && <YahtzeeRuleModal state={state} />}
-      {showManagementModal && <GameManagementModal state={state} onClose={onClose} />}
+      {showManagementModal && <GameManagementModal state={state} />}
       {state.showPlayerPicker && <PlayerPickerModal key={players.length} state={state} />}
-      {leaving && (
-        <ConfirmModal
-          title="Uscire dalla stanza?"
-          text="Gli altri continueranno senza di te."
-          confirmLabel="Sì, esci"
-          onConfirm={onLeave}
-          onCancel={() => setLeaving(false)}
-        />
-      )}
 
       {yahtzeeRoll && <YahtzeeAnimation key={yahtzeeRoll} />}
     </div>
