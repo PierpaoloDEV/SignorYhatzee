@@ -17,7 +17,7 @@ export default function RulesInfo({ state }) {
   const { players, effects, nameChangedPlayers, customRules } = state;
 
   const active = EFFECTS.flatMap(({ type, title }) => {
-    const holders = type === 'nameChange' ? nameChangedPlayers : [effects[type]];
+    const holders = type === 'nameChange' ? nameChangedPlayers : effects[type] ?? [];
     return holders.filter((i) => players[i]).map((i) => ({
       key: `${type}-${i}`,
       title,

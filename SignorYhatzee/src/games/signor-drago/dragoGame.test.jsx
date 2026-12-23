@@ -84,3 +84,43 @@ it('lo scambio con il più indietro non fa avanzare chi è già ultimo', () => {
   expect(applyLanding(at(0, 30), 0, 16, swap)).toEqual(at(16, 30));
   expect(applyLanding(at(0, 5), 0, 16, swap)).toEqual(at(5, 16));
 });
+
+it('una partita nuova non riceve il lancio della precedente', () => {
+  const { result } = renderHook(() => useDragoGame());
+  act(() => result.current.setPlayerNames(['Ada', 'Bob']));
+  act(() => result.current.startGame());
+  act(() => result.current.rollDice());
+  act(() => result.current.resetGame());
+  act(() => result.current.setPlayerNames(['Zoe', 'Ugo']));
+  act(() => result.current.startGame());
+  act(() => vi.advanceTimersByTime(5000));
+  expect(result.current.players.map((p) => [p.name, p.position])).toEqual([['Zoe', 0], ['Ugo', 0]]);
+  expect(result.current.eventModalOpen).toBe(false);
+});
+
+it('con la Squama di Drago non si torna indietro', () => {
+  const at = (...positions) => positions.map((position) => ({ position }));
+  const land = (positions, numero) => applyLanding(at(...positions), 0, numero - 1, CELLS[numero - 1], [0]).map((p) => p.position + 1);
+  expect(land([49, 9], 64)).toEqual([64, 10]); // niente ritorno alla 55
+  expect(land([49, 9], 17)).toEqual([17, 10]); // niente scambio
+  expect(land([49, 59], 56)).toEqual([56, 57]); // gli altri arretrano
+  expect(land([0, 9], 5)).toEqual([10, 10]); // in avanti si va comunque
+  // Non si ruba a chi ha la Squama
+  expect(applyLanding(at(49, 59), 0, 52, CELLS[52], [1])).toEqual(at(52, 59));
+});
+
+it('la Squama vale per i 2 lanci dopo e la finestra lo dice', () => {
+  const player = (name, position) => ({ name, color: 'red', position });
+  vi.spyOn(Math, 'random').mockReturnValue(0.5); // sempre 4
+  save('drago', {
+    phase: 'playing', playerNames: ['Ada', 'Bob'], currentPlayerIndex: 0,
+    players: [player('Ada', 59), player('Bob', 0)], lastingEffects: [{ player: 0, cell: 47, turnsLeft: 1 }],
+  });
+  const { result } = renderHook(() => useDragoGame());
+  act(() => result.current.rollDice());
+  act(() => vi.advanceTimersByTime(5000));
+  act(() => vi.advanceTimersByTime(5000));
+  expect(result.current.activeCell.numero).toBe(64);
+  expect(result.current.players[0].position).toBe(63);
+  expect(result.current.saves).toEqual([0]);
+});

@@ -2,12 +2,35 @@ import { BOARD_SIZE } from '../constants';
 
 const clamp = (pos) => Math.max(0, Math.min(BOARD_SIZE - 1, pos));
 
+// Chi ha la Squama di Drago ("immune a tutto") non può essere mandato indietro
+const SHIELD_CELL = 47;
+export const shieldedPlayers = (lastingEffects) =>
+  lastingEffects.filter((e) => e.cell === SHIELD_CELL).map((e) => e.player);
+
+const lowestOther = (players, currentIdx) =>
+  players.reduce((min, p, i) => (i !== currentIdx && (min === -1 || p.position < players[min].position) ? i : min), -1);
+const leadingOther = (players, currentIdx) =>
+  players.reduce((max, p, i) => (i !== currentIdx && (max === -1 || p.position > players[max].position) ? i : max), -1);
+
+// Chi viene salvato dalla Squama se il giocatore corrente finisce su `landedIndex`
+export function savedByShield(players, currentIdx, landedIndex, cell, shielded) {
+  const { type, value } = cell?.effect ?? {};
+  let pushedBack = [];
+  if ((type === 'moveTo' && value - 1 < landedIndex) || (type === 'moveBy' && value < 0)) pushedBack = [currentIdx];
+  if (type === 'swapWithLast' && players[lowestOther(players, currentIdx)]?.position < landedIndex) pushedBack = [currentIdx];
+  if (type === 'stealFromLeader') pushedBack = [leadingOther(players, currentIdx)];
+  if (type === 'allMoveBy' && value < 0) pushedBack = players.map((_, i) => i);
+  return pushedBack.filter((i) => shielded.includes(i));
+}
+
 // Applica l'atterraggio del giocatore corrente sulla casella `landedIndex`
 // (0-based) e, se quella casella ha un `effect` di spostamento, lo esegue.
-export function applyLanding(players, currentIdx, landedIndex, cell) {
+export function applyLanding(players, currentIdx, landedIndex, cell, shielded = []) {
   const next = players.map((p, i) => (i === currentIdx ? { ...p, position: landedIndex } : { ...p }));
   const effect = cell?.effect;
   if (!effect) return next;
+  const saved = savedByShield(players, currentIdx, landedIndex, cell, shielded);
+  if (saved.length > 0 && effect.type !== 'allMoveBy') return next;
 
   switch (effect.type) {
     case 'moveTo':
@@ -19,27 +42,24 @@ export function applyLanding(players, currentIdx, landedIndex, cell) {
       return next;
 
     case 'swapWithLast': {
-      const others = next.map((p, i) => ({ p, i })).filter((o) => o.i !== currentIdx);
-      if (others.length === 0) return next;
-      const lowest = others.reduce((min, o) => (o.p.position < min.p.position ? o : min), others[0]);
-      const selfPos = next[currentIdx].position;
-      if (lowest.p.position >= selfPos) return next; // è già il più indietro
-      next[lowest.i] = { ...next[lowest.i], position: selfPos };
-      next[currentIdx] = { ...next[currentIdx], position: lowest.p.position };
+      const lowest = lowestOther(next, currentIdx);
+      const lowestPos = next[lowest]?.position;
+      if (lowest === -1 || lowestPos >= landedIndex) return next; // è già il più indietro
+      next[lowest] = { ...next[lowest], position: landedIndex };
+      next[currentIdx] = { ...next[currentIdx], position: lowestPos };
       return next;
     }
 
     case 'stealFromLeader': {
-      const others = next.map((p, i) => ({ p, i })).filter((o) => o.i !== currentIdx);
-      if (others.length === 0) return next;
-      const leader = others.reduce((max, o) => (o.p.position > max.p.position ? o : max), others[0]);
-      next[leader.i] = { ...next[leader.i], position: clamp(next[leader.i].position - effect.value) };
+      const leader = leadingOther(next, currentIdx);
+      if (leader === -1) return next;
+      next[leader] = { ...next[leader], position: clamp(next[leader].position - effect.value) };
       next[currentIdx] = { ...next[currentIdx], position: clamp(next[currentIdx].position + effect.value) };
       return next;
     }
 
     case 'allMoveBy':
-      return next.map((p) => ({ ...p, position: clamp(p.position + effect.value) }));
+      return next.map((p, i) => (saved.includes(i) ? p : { ...p, position: clamp(p.position + effect.value) }));
 
     default:
       return next;

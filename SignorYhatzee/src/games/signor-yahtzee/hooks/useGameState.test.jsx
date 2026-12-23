@@ -212,3 +212,22 @@ describe('online', () => {
     expect(hook.result.current.setup).toBe(true);
   });
 });
+
+describe('casi limite', () => {
+  it('la trappola della scommessa vinta resta anche se ne scatta una vecchia', () => {
+    const hook = local({ bet: 'fullHouse', betWithTrap: true, traps: ['fullHouse'], dice: [3, 3, 3, 4, 4], rollsLeft: 1 });
+    act(() => hook.result.current.selectCategory('fullHouse'));
+    expect(hook.result.current.popup).toContain('CADUTO NELLA TRAPPOLA');
+    expect(hook.result.current.traps).toEqual(['fullHouse']);
+  });
+
+  it("se esce l'ultimo del giro durante il suo turno, il giro si conta", () => {
+    const hook = local({
+      players: ['Ada', 'Bob', 'Carlo'], scores: [{}, {}, {}], player: 2, roundCount: 3, rulesMode: 'CAOS_4',
+    });
+    act(() => hook.result.current.removePlayer(2));
+    expect(hook.result.current).toMatchObject({ player: 0, roundCount: 4 });
+    expect(hook.result.current.activeRules).toHaveLength(1);
+    expect(hook.result.current.popup).toContain('MODALITÀ CAOS');
+  });
+});

@@ -239,6 +239,8 @@ export function runRound(game, random = Math.random) {
       if (wasStuck) log.push({ pig: i, type: type === 'death' ? 'released' : type, shared: true });
     } else {
       pig.pos = Math.max(0, pig.pos + pigs[host].pos - runPos[host]);
+      // Con UFO e portale non si taglia il traguardo
+      if (['ufo', 'portal'].includes(type)) pig.pos = Math.min(game.finish - 1, pig.pos);
       pig.state = pigs[host].state;
       if (type === 'star') pig.star = true;
       log.push({ pig: i, type, shared: true });

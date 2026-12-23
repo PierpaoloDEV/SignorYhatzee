@@ -516,6 +516,7 @@ export function useGameState(multiplayer = null, saved = null) {
     };
 
     const popupParts = [];
+    const newTraps = []; // si aggiungono dopo aver tolto quelle scattate
     const pickerEvents = []; // eventi "scegli chi beve" → apriranno il PlayerPickerModal
 
     // Regola Copycat: stessa categoria dell'ultimo giocatore
@@ -551,7 +552,7 @@ export function useGameState(multiplayer = null, saved = null) {
           // Scommessa con Trappola: si attiva solo se la scommessa è vinta E le trappole sono abilitate
           if (betWithTrap && trapMode !== "NO") {
             popupParts.push(`🚨 Scommessa con Trappola:\nÈ stata piazzata una trappola automatica su ${CATEGORIES.find(c => c.key === bet)?.label || bet}!`);
-            setTraps(prev => [...prev, bet]);
+            newTraps.push(bet);
           }
         } else {
           if (inverted) {
@@ -590,8 +591,9 @@ export function useGameState(multiplayer = null, saved = null) {
     if (activeRules.some(r => r.key === "auto_trap") && value > 0 && trapMode !== "NO") {
       const catLabel = CATEGORIES.find(c => c.key === cat)?.label || cat;
       popupParts.push(`🔫 Trappola Automatica: hai segnato su ${catLabel}! Una trappola è stata piazzata per gli altri!`);
-      setTraps(prev => [...prev, cat]);
+      newTraps.push(cat);
     }
+    if (newTraps.length > 0) setTraps(prev => [...prev, ...newTraps]);
 
     activeRules.forEach(r => {
       if (r.type === "custom" && r.part3 === cat) {
@@ -721,8 +723,10 @@ export function useGameState(multiplayer = null, saved = null) {
 
     const nextP = (player + 1) % players.length;
     setPlayer(nextP);
-    if (nextP !== 0) return;
+    if (nextP === 0) startRound(currentRules);
+  };
 
+  const startRound = (currentRules) => {
     const nextRound = roundCount + 1;
     setRoundCount(nextRound);
     if (rulesMode.startsWith("CAOS")) {
@@ -795,6 +799,8 @@ export function useGameState(multiplayer = null, saved = null) {
       // Era il suo turno: tocca a chi lo seguiva
       resetTurn();
       setPlayer(player % remaining);
+      // Era anche l'ultimo del giro: ne comincia uno nuovo
+      if (player === remaining && !isGameComplete(without(scores))) startRound(activeRules);
     }
   };
 

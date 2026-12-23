@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAutosave } from '../../../hooks/useAutosave';
 import { load } from '../../../utils/storage';
 import { uniqueNames } from '../../../utils/players';
@@ -11,10 +11,10 @@ const CARD_WIDTH = 150; // px, come .wheel-card in signor-wheel.css
 const CARDS_BEFORE = 15; // carte tenute a sinistra di quella al centro
 const SPIN_CARDS = 65; // carte che scorrono a ogni giro
 
-// Effetti assegnati a un solo giocatore. Quelli in UNTIL_NEXT_TURN scadono
-// quando torna il suo turno, gli altri quando escono a qualcun altro.
+// Quelli in UNTIL_NEXT_TURN scadono quando torna il turno di chi li ha, e possono
+// averli in più di uno. Gli altri passano a chi li riceve dopo.
 const UNTIL_NEXT_TURN = ['twin', 'zen', 'foreigner', 'pasta'];
-const SINGLE_PLAYER_EFFECTS = ['snake', 'thumb', ...UNTIL_NEXT_TURN];
+const SINGLE_PLAYER_EFFECTS = ['snake', 'thumb'];
 
 const BASE_WHEEL_OPTIONS = [
   { label: 'Bevi 1', color: '#ff4d4d', icon: '🍺', text: 'Bevi 1 sorso!' },
@@ -50,6 +50,10 @@ const randomOption = () => BASE_WHEEL_OPTIONS[Math.floor(Math.random() * BASE_WH
 const randomStrip = (length) => Array.from({ length }, randomOption);
 const centerOf = (index) => index * CARD_WIDTH + CARD_WIDTH / 2;
 
+// Le partite salvate da versioni precedenti hanno un solo giocatore per effetto
+const loadEffects = (effects = {}) =>
+  Object.fromEntries(Object.entries(effects).map(([type, holders]) => [type, [holders].flat()]));
+
 export function useWheelGame() {
   const [saved] = useState(() => load('wheel') || {});
   const [phase, setPhase] = useState(saved.phase || 'setup');
@@ -61,9 +65,12 @@ export function useWheelGame() {
   const [eventModalOpen, setEventModalOpen] = useState(saved.eventModalOpen || false);
   const [rotation, setRotation] = useState(saved.rotation || centerOf(CARDS_BEFORE)); // spostamento della striscia, in px
   const [stripItems, setStripItems] = useState(saved.stripItems || []);
-  const [effects, setEffects] = useState(saved.effects || {}); // tipo di effetto -> indice del giocatore
+  const [effects, setEffects] = useState(() => loadEffects(saved.effects)); // tipo di effetto -> indici dei giocatori
   const [nameChangedPlayers, setNameChangedPlayers] = useState(saved.nameChangedPlayers || []);
   const [customRules, setCustomRules] = useState(saved.customRules || []);
+
+  const spinTimer = useRef(null);
+  useEffect(() => () => clearTimeout(spinTimer.current), []);
 
   useAutosave('wheel', {
     phase, playerNames, players, currentPlayerIndex, activeResult, eventModalOpen,
@@ -71,6 +78,7 @@ export function useWheelGame() {
   }, { playing: phase !== 'setup', busy: spinning });
 
   const clearTable = () => {
+    clearTimeout(spinTimer.current); // un giro ancora in corso non vale più
     setCurrentPlayerIndex(0);
     setSpinning(false);
     setActiveResult(null);
@@ -115,7 +123,7 @@ export function useWheelGame() {
     setStripItems(strip);
     setRotation(target);
 
-    setTimeout(() => {
+    spinTimer.current = setTimeout(() => {
       // Le carte ormai fuori schermo si eliminano, o la striscia crescerebbe a ogni giro
       const dropped = winningIndex - CARDS_BEFORE;
       setStripItems(strip.slice(dropped));
@@ -127,7 +135,9 @@ export function useWheelGame() {
       if (result.type === 'nameChange') {
         setNameChangedPlayers((prev) => [...new Set([...prev, currentPlayerIndex])]);
       } else if (SINGLE_PLAYER_EFFECTS.includes(result.type)) {
-        setEffects((prev) => ({ ...prev, [result.type]: currentPlayerIndex }));
+        setEffects((prev) => ({ ...prev, [result.type]: [currentPlayerIndex] }));
+      } else if (UNTIL_NEXT_TURN.includes(result.type)) {
+        setEffects((prev) => ({ ...prev, [result.type]: [...(prev[result.type] ?? []), currentPlayerIndex] }));
       }
     }, ROLL_ANIM_MS);
   };
@@ -142,7 +152,8 @@ export function useWheelGame() {
 
     const nextIndex = (currentPlayerIndex + 1) % players.length;
     setEffects((prev) => Object.fromEntries(
-      Object.entries(prev).filter(([type, player]) => !(UNTIL_NEXT_TURN.includes(type) && player === nextIndex)),
+      Object.entries(prev).map(([type, holders]) =>
+        [type, UNTIL_NEXT_TURN.includes(type) ? holders.filter((i) => i !== nextIndex) : holders]),
     ));
     setCurrentPlayerIndex(nextIndex);
   };

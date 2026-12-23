@@ -9,7 +9,7 @@ import { CELLS } from '../constants/cells';
 import { CELL_TYPES, EVENT_TITLES } from '../constants/cellTypes';
 import Board from './Board';
 
-function CellModal({ cell, onClose }) {
+function CellModal({ cell, saved = [], onClose }) {
   const type = CELL_TYPES[cell.tipo] ?? CELL_TYPES.special;
   return (
     <EventModal
@@ -20,7 +20,9 @@ function CellModal({ cell, onClose }) {
       color={type.color}
       shake={cell.tipo === 'drago' || cell.tipo === 'sfortuna'}
       onClose={onClose}
-    />
+    >
+      {saved.length > 0 && <p className="event-text">🛡️ Squama di Drago: {saved.join(', ')} non {saved.length > 1 ? 'tornano' : 'torna'} indietro!</p>}
+    </EventModal>
   );
 }
 
@@ -30,7 +32,7 @@ const remaining = (turnsLeft) =>
 export default function BoardScreen({ state, onExit }) {
   const {
     players, currentPlayerIndex, lastRoll, rolling, resolving,
-    activeCell, eventModalOpen, rollDice, closeEventModal, resetGame, lastingEffects,
+    activeCell, eventModalOpen, rollDice, closeEventModal, resetGame, lastingEffects, saves,
   } = state;
   const [inspectedCell, setInspectedCell] = useState(null);
   const { name, color } = players[currentPlayerIndex];
@@ -63,7 +65,7 @@ export default function BoardScreen({ state, onExit }) {
       </main>
 
       {eventModalOpen && activeCell
-        ? <CellModal key={activeCell.numero} cell={activeCell} onClose={closeEventModal} />
+        ? <CellModal key={activeCell.numero} cell={activeCell} saved={saves.map((i) => players[i].name)} onClose={closeEventModal} />
         : inspectedCell && <CellModal cell={inspectedCell} onClose={() => setInspectedCell(null)} />}
     </div>
   );

@@ -201,6 +201,14 @@ describe('altri eventi', () => {
       expect(free.log.map((l) => l.type)).toEqual(['released', 'released']);
     });
 
+    it("con l'UFO condiviso non si taglia il traguardo", () => {
+      const game = put(guest(), 1, { pos: 26 });
+      const next = runRound(game, seq(0, 0, 0.88, 0.99, 0.9, 0, ...quiet2));
+      expect(next.pigs[0].pos).toBe(16);
+      expect(next.pigs[1].pos).toBe(29);
+      expect(next.winners).toEqual([]);
+    });
+
     it('morto il padrone di casa, torna ad avere i suoi eventi', () => {
       const game = put(guest(), 0, { death: 1, deathRound: 3 });
       expect(runRound(game, seq(0, 0, 0.45, ...quiet2)).pigs[1].pos).toBe(7);

@@ -57,7 +57,7 @@ export const CELLS = [
   { numero: 44, tipo: 'penitenza', nome: 'Mimo', testo: "Il giocatore alla tua destra ti dice cosa mimare. Se nessuno indovina entro 30 secondi, bevi 2 sorsi.", effect: null },
   { numero: 45, tipo: 'sfortuna', nome: 'Ritorno alla 35', testo: "Torna alla casella 35.", effect: { type: 'moveTo', value: 35 } },
   { numero: 46, tipo: 'gruppo', nome: 'I Single Bevono', testo: "Tutti i single bevono 2 sorsi.", effect: null },
-  { numero: 47, tipo: 'drago', nome: 'Squama di Drago', testo: "Squama di Drago! Sei immune a tutto per i prossimi 2 lanci di dado.", effect: null, durata: 3 },
+  { numero: 47, tipo: 'drago', nome: 'Squama di Drago', testo: "Squama di Drago! Sei immune a tutto per i prossimi 2 lanci di dado: niente può farti tornare indietro.", effect: null, durata: 3 },
   { numero: 48, tipo: 'imprevisto', nome: 'Brindisi Dedicato', testo: "Fai un brindisi dedicato a qualcuno al tavolo. Tutti bevono 1 sorso.", effect: null },
   { numero: 49, tipo: 'sfida', nome: 'Equilibrio', testo: "Tieni in equilibrio un bicchiere sulla testa per 10 secondi o bevi 2 sorsi.", effect: null },
   { numero: 50, tipo: 'penitenza', nome: 'Una Gamba Sola', testo: "Rimani in piedi su una gamba sola fino al prossimo turno o bevi 2 sorsi.", effect: null, durata: 1 },

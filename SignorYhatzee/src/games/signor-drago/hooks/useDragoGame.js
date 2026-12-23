@@ -1,10 +1,10 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAutosave } from '../../../hooks/useAutosave';
 import { load } from '../../../utils/storage';
 import { uniqueNames } from '../../../utils/players';
 import { BOARD_SIZE, MAX_PLAYERS, MIN_PLAYERS, PAWN_COLORS, ROLL_ANIM_MS, ROLL_RESULT_PAUSE_MS } from '../constants';
 import { CELLS } from '../constants/cells';
-import { addLastingEffect, applyLanding, startTurnEffects } from '../utils/effects';
+import { addLastingEffect, applyLanding, savedByShield, shieldedPlayers, startTurnEffects } from '../utils/effects';
 
 export function useDragoGame() {
   const [saved] = useState(() => load('drago') || {});
@@ -19,9 +19,13 @@ export function useDragoGame() {
   const [eventModalOpen, setEventModalOpen] = useState(saved.eventModalOpen || false);
   const [lastingEffects, setLastingEffects] = useState(saved.lastingEffects || []);
 
+  const [saves, setSaves] = useState(saved.saves || []); // chi è stato salvato dalla Squama sull'ultima casella
+  const rollTimer = useRef(null);
+  useEffect(() => () => clearTimeout(rollTimer.current), []);
+
   useAutosave(
     'drago',
-    { phase, playerNames, players, currentPlayerIndex, lastRoll, activeCell, eventModalOpen, lastingEffects },
+    { phase, playerNames, players, currentPlayerIndex, lastRoll, activeCell, eventModalOpen, lastingEffects, saves },
     { playing: phase !== 'setup', busy: resolving },
   );
 
@@ -46,11 +50,13 @@ export function useDragoGame() {
 
   const landOn = useCallback((index) => {
     const cell = CELLS[index];
-    setPlayers(applyLanding(players, currentPlayerIndex, index, cell));
+    const shielded = shieldedPlayers(lastingEffects);
+    setPlayers(applyLanding(players, currentPlayerIndex, index, cell, shielded));
+    setSaves(savedByShield(players, currentPlayerIndex, index, cell, shielded));
     setLastingEffects((prev) => addLastingEffect(prev, currentPlayerIndex, cell));
     setActiveCell(cell);
     setEventModalOpen(true);
-  }, [players, currentPlayerIndex]);
+  }, [players, currentPlayerIndex, lastingEffects]);
 
   // L'animazione del dado gira per prima; il risultato resta visibile per
   // una pausa (ROLL_RESULT_PAUSE_MS) e solo dopo la pedina avanza davvero
@@ -60,12 +66,12 @@ export function useDragoGame() {
 
     setResolving(true);
     setRolling(true);
-    setTimeout(() => {
+    rollTimer.current = setTimeout(() => {
       const roll = 1 + Math.floor(Math.random() * 6);
       setLastRoll(roll);
       setRolling(false);
 
-      setTimeout(() => {
+      rollTimer.current = setTimeout(() => {
         landOn(Math.min(players[currentPlayerIndex].position + roll, BOARD_SIZE - 1));
         setResolving(false);
       }, ROLL_RESULT_PAUSE_MS);
@@ -91,6 +97,7 @@ export function useDragoGame() {
   }, [players, currentPlayerIndex, activeCell, landOn]);
 
   const resetGame = useCallback(() => {
+    clearTimeout(rollTimer.current); // un lancio ancora in corso non vale più
     setPhase('setup');
     setPlayers([]);
     setCurrentPlayerIndex(0);
@@ -113,6 +120,7 @@ export function useDragoGame() {
     activeCell,
     eventModalOpen,
     lastingEffects,
+    saves,
     startGame,
     rollDice,
     closeEventModal,
