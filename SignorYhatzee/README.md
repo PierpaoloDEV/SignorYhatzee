@@ -1,6 +1,6 @@
 # Signor Yahtzee
 
-Giochi da tavolo alcolici per il telefono: Yahtzee (anche online), Drago, Ludo e Wheel.
+Giochi da tavolo alcolici per il telefono: Yahtzee (anche online), Drago, Ludo, Wheel e Maiale (la corsa dei maiali).
 App React + Vite, impacchettata per Android con Capacitor.
 
 ## Avvio

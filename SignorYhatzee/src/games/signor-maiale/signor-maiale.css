@@ -1,0 +1,128 @@
+/* Solo ciò che è specifico di Signor Maiale: il resto dello stile è in App.css. */
+
+/* ── Scelta del maiale ───────────────────────────────────── */
+.pig-grid { width: 100%; max-width: 480px; display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.pig-card {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 12px 8px;
+  border: 2px solid var(--pig-color);
+  border-radius: var(--radius);
+  background: var(--fill);
+}
+.pig-card:active { transform: scale(.97); }
+.pig-card-icon { font-size: 2.2rem; line-height: 1.2; }
+.pig-card strong { color: var(--pig-color); }
+.pig-card small { max-width: 100%; color: var(--muted); overflow-wrap: anywhere; }
+.pick-actions { max-width: 480px; }
+
+/* ── Pista ───────────────────────────────────────────────── */
+.track {
+  width: 100%;
+  padding: 6px 12px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--fill);
+}
+.lane { padding-top: 6px; }
+.lane-label { display: flex; align-items: center; gap: 8px; height: 20px; font-size: .8rem; line-height: 1; white-space: nowrap; }
+.lane-label strong { color: var(--pig-color); }
+.lane-label span { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--muted); line-height: 1.3; }
+.lane-label .lane-badge { flex-shrink: 0; margin-left: auto; color: var(--text); font-weight: 700; }
+
+/* 20 caselle di fango, col traguardo a scacchi in fondo */
+.lane-ground {
+  position: relative;
+  height: 34px;
+  padding-right: 10px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #4a3222;
+}
+.lane-ground::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 10px;
+  background: repeating-conic-gradient(#fff 0 25%, #111 0 50%) 0 0 / 10px 10px;
+}
+.lane-run {
+  position: relative;
+  height: 100%;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(5% - 1px), rgb(255 255 255 / .12) calc(5% - 1px) 5%);
+}
+.pig {
+  position: absolute;
+  top: 0;
+  left: calc((100% - 30px) * var(--progress));
+  width: 30px;
+  font-size: 24px;
+  line-height: 34px;
+  text-align: center;
+  transform: scaleX(-1); /* l'emoji guarda a sinistra */
+  transition: left .85s ease-in-out;
+}
+.pig--running { animation: pig-gallop .22s ease-in-out infinite alternate; }
+@keyframes pig-gallop {
+  from { transform: scaleX(-1) translateY(1px) rotate(-8deg); }
+  to   { transform: scaleX(-1) translateY(-4px) rotate(8deg); }
+}
+.lane--dead .lane-label strong { text-decoration: line-through; }
+.lane--dead .lane-ground { background: #4c1717; }
+
+/* ── Doping e vendetta ───────────────────────────────────── */
+.powers { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.power { min-height: 40px; padding: 6px 14px; border: 1px solid var(--pig-color); border-radius: 20px; background: var(--surface); font-size: .9rem; font-weight: 700; }
+.power:disabled { opacity: .35; }
+/* Sempre a portata di pollice, anche con tanti maiali e giocatori */
+.race-btn { max-width: 340px; position: sticky; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 1; }
+.race-btn:disabled { opacity: 1; filter: brightness(.55); }
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .race-screen { max-width: 1000px; gap: 8px; }
+  .race-screen .app-main { gap: 10px; }
+  .track { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 20px; }
+}
+
+/* ── Finestre ────────────────────────────────────────────── */
+.give-intro { margin-bottom: 14px; }
+.give-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+.give-grid .btn { min-width: 0; padding: 12px 8px; overflow-wrap: anywhere; }
+.sip-list { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.sip { padding: 6px 14px; border: 1px solid var(--gold); border-radius: 20px; background: rgb(var(--gold-rgb) / .12); }
+.sip b { color: var(--gold); }
+
+/* Morte: l'arma arriva, colpisce a .7s e del maiale resta il pranzo */
+.death-stage { position: relative; height: 130px; margin-bottom: 8px; overflow: hidden; border-radius: var(--radius); background: linear-gradient(#1e293b 70%, #4a3222 70%); }
+.death-stage span { position: absolute; left: 50%; bottom: 14px; width: 80px; margin-left: -40px; font-size: 3.4rem; line-height: 1.2; }
+.death-pig { scale: -1 1; animation: death-panic .1s 7 alternate, death-vanish 0s .75s forwards; }
+.death-weapon { animation: .7s cubic-bezier(.6, 0, 1, .6) both, death-vanish .3s 1s forwards; }
+.death-weapon--drop { animation-name: death-drop, death-vanish; }
+.death-weapon--side { animation-name: death-side, death-vanish; }
+.death-weapon--rise { animation-name: death-rise, death-vanish; }
+.death-boom { opacity: 0; animation: death-boom .5s .7s; }
+.death-remains { opacity: 0; animation: death-land .4s 1.05s cubic-bezier(.34, 1.56, .64, 1) forwards; }
+.death-stage .death-splat {
+  inset: 0;
+  width: auto;
+  margin: 0;
+  opacity: 0;
+  background:
+    radial-gradient(circle at 50% 62%, #b91c1c 0 16%, transparent 17%),
+    radial-gradient(circle at 30% 40%, #b91c1c 0 5%, transparent 6%),
+    radial-gradient(circle at 68% 30%, #dc2626 0 7%, transparent 8%),
+    radial-gradient(circle at 78% 66%, #b91c1c 0 4%, transparent 5%),
+    radial-gradient(circle at 20% 74%, #dc2626 0 6%, transparent 7%),
+    radial-gradient(circle at 42% 16%, #b91c1c 0 3%, transparent 4%);
+  animation: death-splat .25s .75s ease-out forwards;
+}
+@keyframes death-panic { from { transform: translateX(-3px) rotate(-5deg); } to { transform: translateX(3px) rotate(5deg); } }
+@keyframes death-vanish { to { opacity: 0; } }
+@keyframes death-drop { from { transform: translateY(-160px) rotate(-30deg); } }
+@keyframes death-side { from { transform: translateX(260px); } }
+@keyframes death-rise { from { transform: translateY(90px) scale(.4); } }
+@keyframes death-boom { from { opacity: 1; transform: scale(.4); } to { opacity: 0; transform: scale(2.4); } }
+@keyframes death-splat { from { opacity: 1; transform: scale(.2); } to { opacity: .85; transform: none; } }
+@keyframes death-land { from { opacity: 0; transform: translateY(-40px) rotate(-90deg); } to { opacity: 1; transform: none; } }

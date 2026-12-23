@@ -30,6 +30,7 @@
 [data-game="drago"]          { --accent: #f97316; --accent2: #dc2626; --accent-rgb: 249 115 22; }
 [data-game="ludo"]           { --accent: #38bdf8; --accent2: #2563eb; --accent-rgb: 56 189 248; }
 [data-game="wheel"]          { --accent: #c084fc; --accent2: #7c3aed; --accent-rgb: 192 132 252; }
+[data-game="maiale"]         { --accent: #f472b6; --accent2: #be185d; --accent-rgb: 244 114 182; }
 
 /* ── Base ────────────────────────────────────────────────── */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }

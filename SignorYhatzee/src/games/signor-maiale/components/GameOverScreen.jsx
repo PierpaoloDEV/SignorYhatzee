@@ -1,0 +1,33 @@
+import EndActions from '../../../components/EndActions';
+import GameOver from '../../../components/GameOver';
+import { DEATHS, PIGS } from '../constants';
+import { ownersOf, ranking } from '../utils/engine';
+
+export default function GameOverScreen({ state, onExit }) {
+  const { game, startGame, resetGame } = state;
+  const pigNames = game.winners.map((w) => PIGS[w].name).join(' e ');
+  const champions = game.winners.flatMap((w) => ownersOf(game, w)).map((i) => game.players[i].name);
+
+  const rows = ranking(game).map(({ name, pig, drunk, given }) => {
+    const { death, deathRound } = game.pigs[pig];
+    return {
+      name,
+      color: PIGS[pig].color,
+      result: PIGS[pig].name,
+      notes: [
+        ...(death === null ? [] : [`💀 ${DEATHS[death].title.replace('!', '')}, giro ${deathRound}`]),
+        `🍻 Bevuti ${drunk} · offerti ${given}`,
+      ],
+    };
+  });
+
+  return (
+    <GameOver
+      winner={champions.join(', ') || pigNames}
+      subtitle={champions.length > 0 ? `${pigNames} taglia il traguardo! 🐷` : 'Era un randagio: avete perso tutti! 🐗'}
+      ranking={rows}
+    >
+      <EndActions onRematch={startGame} onChangePlayers={resetGame} onExit={onExit} />
+    </GameOver>
+  );
+}

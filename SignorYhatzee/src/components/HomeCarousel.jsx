@@ -15,10 +15,14 @@ function getOffset(i, active, direction) {
   return off;
 }
 
-export default function HomeCarousel({ onSelectGame }) {
+export default function HomeCarousel({ initialGame, onSelectGame }) {
   // prevOffsets: posizioni prima dell'ultimo cambio, per riconoscere le carte
   // che "saltano" da un lato all'altro e non vanno animate
-  const [{ index, direction, prevOffsets }, setNav] = useState({ index: 0, direction: 1, prevOffsets: null });
+  const [{ index, direction, prevOffsets }, setNav] = useState(() => ({
+    index: Math.max(0, GAMES.findIndex((g) => g.id === initialGame)),
+    direction: 1,
+    prevOffsets: null,
+  }));
   const [savedGames] = useState(() => new Set(GAMES.filter((g) => load(g.id) || load(`${g.id}-room`)).map((g) => g.id)));
   const [dragDelta, setDragDelta] = useState(0);
   const [dragging, setDragging] = useState(false);

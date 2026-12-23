@@ -7,6 +7,7 @@ const LOADERS = {
   drago: () => import("./games/signor-drago/DragoScreen"),
   ludo: () => import("./games/signor-ludo/LudoGame"),
   wheel: () => import("./games/signor-wheel/WheelGame"),
+  maiale: () => import("./games/signor-maiale/MaialeGame"),
 };
 const SCREENS = Object.fromEntries(Object.entries(LOADERS).map(([id, load]) => [id, lazy(load)]));
 
@@ -16,10 +17,15 @@ const gameFrom = (historyState) => (Object.hasOwn(SCREENS, historyState?.game ??
 
 export default function App() {
   const [activeGame, setActiveGame] = useState(() => gameFrom(window.history.state));
+  const [lastGame, setLastGame] = useState(activeGame); // la home riparte da qui
   useAndroidBackButton();
 
   useEffect(() => {
-    const onPopState = (e) => setActiveGame(gameFrom(e.state));
+    const onPopState = (e) => {
+      const game = gameFrom(e.state);
+      setActiveGame(game);
+      if (game) setLastGame(game);
+    };
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
   }, []);
@@ -34,9 +40,10 @@ export default function App() {
   const openGame = (game) => {
     window.history.pushState({ game }, "");
     setActiveGame(game);
+    setLastGame(game);
   };
 
-  if (!activeGame) return <HomeCarousel onSelectGame={openGame} />;
+  if (!activeGame) return <HomeCarousel initialGame={lastGame} onSelectGame={openGame} />;
   const Screen = SCREENS[activeGame];
   return (
     <div data-game={activeGame}>
