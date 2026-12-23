@@ -1,7 +1,7 @@
 import EventModal from '../../../components/EventModal';
 import Modal from '../../../components/Modal';
 import { DEATHS, DISASTERS } from '../constants';
-import { DEATH_SIPS, ownersOf, pigOf } from '../utils/engine';
+import { DEATH_SIPS, deadStrays, ownersOf, pigOf } from '../utils/engine';
 
 const names = (game, indexes) => indexes.map((i) => game.players[i].name).join(', ');
 
@@ -29,11 +29,17 @@ function DeathPopup({ game, pig, onClose }) {
       <p className="event-text">
         {owners.length > 0
           ? <>💀 <b>{names(game, owners)}</b> {owners.length > 1 ? 'perdono e bevono' : 'perde e beve'} {DEATH_SIPS} sorsi</>
-          : 'Era un randagio: nessuno lo piange.'}
+          : '🐗 Era un randagio: si beve in suo onore.'}
       </p>
     </Modal>
   );
 }
+
+// Il brindisi per i randagi morti in questo giro
+const honorText = (game) => {
+  const strays = deadStrays(game).map((pig) => pigOf(game, pig).name);
+  return strays.length > 0 ? `🐗 1 sorso a testa in onore di ${strays.join(', ')}.` : '';
+};
 
 const SipList = ({ game, sips }) => (
   <div className="sip-list">
@@ -52,14 +58,15 @@ function DisasterPopup({ game, popup, onClose }) {
       icon={icon}
       label="Catastrofe"
       title={title}
-      text={popup.kind === 'zombie' ? `${pigs('zombie')} ${text}` : text}
+      text={text}
       color="var(--red)"
       shake
       onClose={onClose}
     >
-      {popup.kind === 'nuke' && (
-        <p className="event-text">💀 {pigs('death') || 'Nessuno'}<br />☢️ {pigs('mutant')}</p>
-      )}
+      {pigs('zombie') && <p className="event-text">🧟 {pigs('zombie')}</p>}
+      {pigs('death') && <p className="event-text">💀 {pigs('death')}</p>}
+      {honorText(game) && <p className="event-text">{honorText(game)}</p>}
+      {pigs('mutant') && <p className="event-text">☢️ {pigs('mutant')}</p>}
       <SipList game={game} sips={popup.sips} />
     </EventModal>
   );
@@ -103,7 +110,7 @@ export default function Popup({ state }) {
       icon="🍺"
       label={`Giro ${game.round}`}
       title="Si beve!"
-      text={popup.stray ? 'Un randagio ha fatto bere tutti.' : ''}
+      text={honorText(game)}
       onClose={closePopup}
     >
       <SipList game={game} sips={popup.sips} />

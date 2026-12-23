@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useAutosave } from '../../../hooks/useAutosave';
 import { uniqueNames } from '../../../utils/players';
 import { load } from '../../../utils/storage';
+import { DEFAULT_FINISH } from '../constants';
 import * as engine from '../utils/engine';
 
 // Durata delle animazioni, vedi signor-maiale.css e Throws.jsx
@@ -11,18 +12,11 @@ const EVENT_MS = 1300;
 const DEATH_MS = 2000; // le morti hanno una scena più lunga
 const THROW_MS = 1000;
 
-const SETUP = { screen: 'setup', playerNames: ['', ''], pigCount: 4 };
+const SETUP = { screen: 'setup', playerNames: ['', ''], pigCount: 4, finish: DEFAULT_FINISH };
 const STILL = { phase: null, throws: [] };
 
-// Un randagio che fa bere tutti lancia una birra a ogni maiale scelto
-function strayThrows({ log, players }) {
-  const targets = new Set(players.map((p) => p.pig));
-  const stray = log.find((l) => l.type === 'drink' && !targets.has(l.pig));
-  return stray ? [...targets].map((to) => ({ from: stray.pig, to })) : [];
-}
-
 export function useMaialeGame() {
-  const [game, setGame] = useState(() => load('maiale') || SETUP);
+  const [game, setGame] = useState(() => ({ ...SETUP, ...load('maiale') }));
   // Il risultato è già deciso e salvato: l'animazione lo mostra, le finestre aspettano
   const [animation, setAnimation] = useState(STILL);
   const timer = useRef(null);
@@ -46,8 +40,8 @@ export function useMaialeGame() {
     const next = engine.playRound(game);
     setGame(next);
     const steps = [next.disaster ? { phase: 'disaster', ms: DISASTER_MS } : { phase: 'run', ms: RUN_MS }];
-    const deadly = !next.disaster && next.log.some((l) => l.type === 'death');
-    if (next.log.length > 0) steps.push({ phase: 'event', throws: strayThrows(next), ms: deadly ? DEATH_MS : EVENT_MS });
+    const deadly = next.disaster !== 'nuke' && next.log.some((l) => l.type === 'death');
+    if (next.log.length > 0) steps.push({ phase: 'event', ms: deadly ? DEATH_MS : EVENT_MS });
     animate(steps);
   };
 
@@ -70,9 +64,10 @@ export function useMaialeGame() {
     ...animation,
     setPlayerNames: (playerNames) => setGame((g) => ({ ...g, playerNames })),
     setPigCount: (pigCount) => setGame((g) => ({ ...g, pigCount })),
+    setFinish: (finish) => setGame((g) => ({ ...g, finish })),
     // Anche per la rivincita: si riscelgono i maiali
     startGame: () => { animate([]); setGame((g) => engine.newRace({ ...g, playerNames: uniqueNames(g.playerNames) })); },
-    resetGame: () => { animate([]); setGame(({ playerNames, pigCount }) => ({ ...SETUP, playerNames, pigCount })); },
+    resetGame: () => { animate([]); setGame(({ playerNames, pigCount, finish }) => ({ ...SETUP, playerNames, pigCount, finish })); },
     pickPig: (pig) => setGame((g) => engine.pickPig(g, pig)),
     undoPick: () => setGame(engine.undoPick),
     run,

@@ -8,6 +8,22 @@ const SCENES = {
       <span className="disaster-flash" />
     </>
   ),
+  meteor: (
+    <>
+      <span className="disaster-meteor">☄️</span>
+      <span className="disaster-flash" />
+    </>
+  ),
+  wolves: <span className="disaster-pack">🐺🐺🐺🐺</span>,
+  dragon: <span className="disaster-dragon">🐉<i>🔥</i><i>🔥</i><i>🔥</i></span>,
+  snap: (
+    <>
+      <span className="disaster-icon">🧤</span>
+      <span className="disaster-flash" />
+    </>
+  ),
+  tornado: <span className="disaster-icon">🌪️<i>🐖</i><i>🐖</i><i>🐖</i></span>,
+  blackhole: <span className="disaster-hole"><i>🐖</i><i>🐖</i><i>🐖</i></span>,
   tsunami: <span className="disaster-wave">🌊🍺🌊🐖🌊🍺🌊</span>,
 };
 

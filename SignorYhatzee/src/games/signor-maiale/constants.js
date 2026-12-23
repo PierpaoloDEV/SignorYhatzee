@@ -27,22 +27,47 @@ export const DEATHS = [
   { motion: 'drop', weapon: '🚽', remains: '🌭', scene: 'toilet', title: 'Gabinetto!', text: 'viene centrato da un gabinetto caduto da un aereo' },
   { motion: 'drop', weapon: '🚀', remains: '🍗', scene: 'missile', title: 'Missile!', text: 'era sulla traiettoria di un missile terra-maiale' },
   { motion: 'drop', weapon: '☢️', remains: '🍗', scene: 'nuked', title: 'Atomica!', text: 'evapora' },
+  { motion: 'drop', weapon: '☄️', remains: '🍖', scene: 'meteor', title: 'Meteorite!', text: 'fa la fine dei dinosauri' },
+  { motion: 'side', weapon: '🐺', remains: '🦴', scene: 'wolves', title: 'Sbranato!', text: 'è rimasto indietro coi lupi' },
+  { motion: 'side', weapon: '🐉', remains: '🍗', scene: 'dragon', title: 'Incenerito!', text: 'correva troppo per i gusti del drago' },
+  { motion: 'drop', weapon: '🧤', remains: '💨', scene: 'snap', title: 'In polvere!', text: 'non si sente tanto bene' },
 ];
 
-// Sparo e atomica hanno il loro evento, le altre morti capitano a caso
+// Sparo e catastrofi hanno il loro evento, le altre morti capitano a caso
 const deathIndex = (title) => DEATHS.findIndex((d) => d.title === title);
 export const POLICE_DEATH = deathIndex('Sparato!');
-export const NUKE_DEATH = deathIndex('Atomica!');
-export const RANDOM_DEATHS = DEATHS.map((_, i) => i).filter((i) => i !== POLICE_DEATH && i !== NUKE_DEATH);
+export const DISASTER_DEATHS = {
+  nuke: deathIndex('Atomica!'),
+  meteor: deathIndex('Meteorite!'),
+  wolves: deathIndex('Sbranato!'),
+  dragon: deathIndex('Incenerito!'),
+  snap: deathIndex('In polvere!'),
+};
+const SPECIAL_DEATHS = [POLICE_DEATH, ...Object.values(DISASTER_DEATHS)];
+export const RANDOM_DEATHS = DEATHS.map((_, i) => i).filter((i) => !SPECIAL_DEATHS.includes(i));
 
 // Catastrofi rare: prendono il posto di un giro e colpiscono tutta la pista
 export const DISASTERS = {
   nuke: { icon: '☢️', title: 'Bomba atomica!', text: 'Chi è sopravvissuto ora è verde, mutante e più veloce: 1 casella in più a giro.' },
+  meteor: { icon: '☄️', title: 'Meteorite!', text: 'Ha preso in pieno un maiale e tutti quelli entro 2 caselle.' },
+  wolves: { icon: '🐺', title: 'Branco di lupi!', text: 'I lupi hanno sbranato gli ultimi del gruppo.' },
+  dragon: { icon: '🐉', title: 'Drago!', text: 'Il drago ha incenerito chi era in testa al gruppo.' },
+  snap: { icon: '🧤', title: 'Lo schiocco!', text: 'Metà dei maiali, a caso, è finita in polvere.' },
+  tornado: { icon: '🌪️', title: 'Tornado!', text: 'I maiali sono volati via e ricaduti uno al posto dell\'altro.' },
+  blackhole: { icon: '🕳️', title: 'Buco nero!', text: 'Risucchiati tutti nella stessa casella: si riparte alla pari.' },
   tsunami: { icon: '🌊', title: 'Tsunami di birra!', text: 'Tutti i maiali indietro di 3 caselle. E bevono tutti.' },
-  zombie: { icon: '🧟', title: 'Apocalisse zombie!', text: 'torna dalla tomba e ricomincia a correre.' },
+  zombie: { icon: '🧟', title: 'Apocalisse zombie!', text: 'Tutti i maiali morti escono dalla tomba e ricominciano a correre.' },
   flip: { icon: '🙃', title: 'Mondo al contrario!', text: 'La classifica si ribalta: il primo è ultimo e l\'ultimo è primo.' },
 };
 
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 10;
+export const DEFAULT_FINISH = 30;
+export const FINISH_OPTS = [
+  { v: 15, l: '15 · sprint' },
+  { v: 20, l: '20 · corta' },
+  { v: 30, l: '30 · media' },
+  { v: 40, l: '40 · lunga' },
+  { v: 50, l: '50 · maratona' },
+];
 export const PIG_COUNT_OPTS = [4, 5, 6, 7, 8, 9].map((v) => ({ v, l: v }));

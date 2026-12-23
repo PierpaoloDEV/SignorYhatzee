@@ -72,7 +72,12 @@
   to   { transform: scaleX(-1) translateY(-4px) rotate(8deg); }
 }
 .lane--dead .lane-label strong { text-decoration: line-through; }
-.lane--dead .lane-ground { background: #4c1717; }
+.lane-ground--dead { background: #4c1717; }
+/* Due maiali nella stessa corsia: più alta, e quella lasciata vuota si stringe */
+.lane-ground--shared { height: 60px; }
+.lane-ground--shared .pig-spot + .pig-spot { top: 26px; }
+.lane-ground--shared .pig-spot::after { content: ''; position: absolute; left: 7px; bottom: 1px; width: 16px; height: 3px; border-radius: 2px; background: var(--pig-color); }
+.lane-ground--empty { height: 8px; opacity: .5; }
 
 /* ── Eventi sulla pista: 1,3 s, l'oggetto colpisce a .45 s ── */
 .track--event .pig-spot { transition: left .45s .45s ease-out; }
@@ -428,6 +433,71 @@
   100% { opacity: 0; rotate: 540deg; }
 }
 
+/* Morti delle catastrofi */
+.fx--meteor, .fx--wolves, .fx--dragon, .fx--snap { z-index: 4; animation-duration: 2s; }
+.fx--meteor { animation-name: fx-meteor; animation-timing-function: ease-in; }
+.fx--wolves { animation-name: fx-wolves; }
+.fx--dragon { animation-name: fx-dragon; }
+.fx--snap { animation-name: fx-raise; }
+.fx--snap, .disaster--snap .disaster-icon { filter: sepia(1) saturate(5) hue-rotate(-8deg) drop-shadow(0 0 6px #fbbf24); }
+.scene-hit--dragon, .scene-hit--snap { display: none; }
+.scene-hit--meteor { --boom: 4.5; }
+.track--quake-meteor { animation-delay: .9s; }
+.fx--dragon::after { content: '🔥'; position: absolute; left: 0; top: 0; animation: fx-breath 2s both; }
+.pig--dragon { animation: pig-panic .12s 5 alternate, pig-fried 1.4s both; }
+.pig--snap { animation: pig-dust 1.4s both; }
+@keyframes fx-meteor {
+  0% { opacity: 1; transform: translate(170px, -170px) scale(1.7); }
+  46% { opacity: 1; transform: translate(4px, -4px) scale(1.7); }
+  47%, 100% { opacity: 0; transform: scale(1.7); }
+}
+@keyframes fx-wolves {
+  0% { transform: translateX(-190px) scale(1.4); }
+  12% { transform: translate(-140px, -10px) scale(1.4) rotate(-6deg); }
+  24% { transform: translate(-90px, 0) scale(1.4) rotate(6deg); }
+  33% { transform: translate(-50px, -10px) scale(1.4) rotate(-6deg); }
+  40% { transform: translate(-26px, -14px) scale(1.6); }
+  46% { transform: translate(-2px, -2px) scale(2) rotate(20deg); }
+  54% { transform: translate(-6px, -4px) scale(1.8) rotate(-15deg); }
+  62% { opacity: 1; transform: translate(-2px, -2px) scale(1.9) rotate(15deg); }
+  100% { opacity: 0; transform: translateX(-120px) scale(1.4); }
+}
+@keyframes fx-dragon {
+  0% { transform: translate(190px, -50px) scale(2); }
+  30%, 62% { opacity: 1; transform: translate(58px, -22px) scale(2); }
+  45% { transform: translate(58px, -28px) scale(2.1); }
+  100% { opacity: 0; transform: translate(190px, -90px) scale(1.8); }
+}
+@keyframes fx-breath {
+  0%, 30% { opacity: 0; transform: translate(-8px, 4px) scale(.3); }
+  38%, 56% { opacity: 1; transform: translate(-28px, 10px) scale(.9); }
+  47% { opacity: 1; transform: translate(-26px, 10px) scale(.7); }
+  66%, 100% { opacity: 0; transform: translate(-30px, 10px) scale(.4); }
+}
+@keyframes pig-dust {
+  0%, 35% { opacity: 1; filter: none; translate: 0; }
+  70% { filter: grayscale(1) blur(1px); translate: 6px -4px; }
+  100% { opacity: 0; filter: grayscale(1) blur(6px); translate: 30px -20px; scale: 1.5; }
+}
+
+.fx--fart { animation-name: fx-puff; }
+.fx--stunk { animation-name: fx-raise; }
+.fx--magnet { animation-name: fx-pull; }
+.fx--tornado, .fx--blackhole { animation-name: fx-vortex; }
+.pig--fart, .pig--magnet { animation: pig-dash .5s .4s ease-out; }
+.pig--stunk { animation: pig-spin .5s .45s ease-out; }
+.pig--tornado, .pig--blackhole { animation: pig-warp 1.3s; }
+@keyframes fx-pull {
+  0% { opacity: 0; transform: translateX(90px) rotate(-90deg); }
+  20%, 70% { opacity: 1; transform: translateX(34px) rotate(-90deg) scale(1.2); }
+  45% { transform: translateX(38px) rotate(-90deg) scale(1.5); }
+  100% { opacity: 0; transform: translateX(34px) rotate(-90deg); }
+}
+
+.fx--lane { animation-name: fx-heart; }
+.pig--lane { animation: pig-hop 1s ease-in-out; }
+@keyframes pig-hop { from { translate: 0 calc(var(--from) * 70px); } 50% { translate: 0 calc(var(--from) * 35px - 24px); scale: 1.4; rotate: 180deg; } to { translate: 0; rotate: 360deg; } }
+
 /* Birre lanciate: il volo lo calcola Throws.jsx */
 .throws span { position: absolute; left: 0; top: 0; z-index: 3; width: 30px; font-size: 24px; line-height: 34px; text-align: center; opacity: 0; pointer-events: none; }
 
@@ -539,3 +609,47 @@
 .disaster--flip .disaster-icon { animation: flip-spin 2s ease-in-out both; }
 @keyframes zombie-rise { from { transform: translateY(70vh); } 60% { transform: translateY(0) rotate(-12deg); } 80% { transform: rotate(12deg); } }
 @keyframes flip-spin { from { transform: scale(.3); } 60%, to { transform: scale(1.1) rotate(900deg); } }
+
+.disaster i { position: absolute; font-style: normal; }
+.disaster-meteor { font-size: 9rem; line-height: 1; animation: big-meteor 1s ease-in both; }
+@keyframes big-meteor { from { transform: translate(90vw, -80vh) scale(.6); } 98% { opacity: 1; } to { opacity: 0; transform: scale(1.4); } }
+
+.disaster-pack { font-size: 5rem; line-height: 1; white-space: nowrap; animation: pack-run 2.2s linear both; }
+@keyframes pack-run {
+  0% { transform: translate(-130vw, 0); }
+  25% { transform: translate(-50vw, -24px) rotate(-4deg); }
+  40% { transform: translate(-15vw, 0) rotate(4deg); }
+  55% { transform: translate(15vw, -24px) rotate(-4deg); }
+  70% { transform: translate(50vw, 0) rotate(4deg); }
+  100% { transform: translate(130vw, 0); }
+}
+
+.disaster-dragon { font-size: 9rem; line-height: 1; animation: dragon-fly 2.3s ease-in-out both; }
+.disaster-dragon i { left: -20px; top: 60px; font-size: 5rem; opacity: 0; animation: dragon-fire .5s .7s 3 both; }
+.disaster-dragon i:nth-child(2) { animation-delay: .85s; }
+.disaster-dragon i:nth-child(3) { animation-delay: 1s; }
+@keyframes dragon-fly { from { transform: translate(100vw, -30vh); } 30%, 75% { transform: translate(18vw, 0); } to { transform: translate(100vw, -50vh); } }
+@keyframes dragon-fire { from { opacity: 1; transform: scale(.4); } to { opacity: 0; transform: translate(-60vw, 60px) scale(1.8); } }
+
+.disaster--snap .disaster-icon { animation: glove-snap 1.4s both; }
+@keyframes glove-snap { from { transform: translateY(60vh); } 45% { transform: none; } 55% { transform: rotate(-14deg) scale(1.1); } 62% { transform: rotate(10deg) scale(.9); } to { transform: none; } }
+
+.disaster--tornado .disaster-icon { animation: tornado-sweep 2.3s ease-in-out both; }
+.disaster--tornado i { left: 50%; top: 40%; font-size: 2.6rem; animation: orbit .7s linear infinite; }
+.disaster--tornado i:nth-child(2) { top: 10%; animation-duration: .9s; animation-delay: -.3s; }
+.disaster--tornado i:nth-child(3) { top: 65%; animation-duration: .5s; animation-delay: -.2s; }
+@keyframes tornado-sweep { from { transform: translateX(-100vw); } 35% { transform: translateX(-12vw) rotate(8deg); } 65% { transform: translateX(12vw) rotate(-8deg); } to { transform: translateX(100vw); } }
+@keyframes orbit { from { transform: translateX(-90px) scale(.8); } 25% { transform: scale(1.4) rotate(90deg); } 50% { transform: translateX(50px) scale(.8) rotate(180deg); } 75% { transform: scale(.4) rotate(270deg); } to { transform: translateX(-90px) scale(.8) rotate(360deg); } }
+
+.disaster-hole {
+  width: 230px;
+  height: 230px;
+  border-radius: 50%;
+  background: radial-gradient(#000 45%, #7c3aed 52%, #f59e0b 58%, transparent 70%);
+  animation: hole-open 2.3s ease-in-out both;
+}
+.disaster-hole i { left: calc(50% - 24px); top: calc(50% - 28px); font-size: 3rem; line-height: 1; animation: hole-suck 1.3s .4s ease-in both; }
+.disaster-hole i:nth-child(2) { --from: 120deg; animation-delay: .6s; }
+.disaster-hole i:nth-child(3) { --from: 240deg; animation-delay: .8s; }
+@keyframes hole-open { from { transform: scale(0); } 25%, 80% { transform: scale(1) rotate(180deg); } to { transform: scale(0) rotate(360deg); } }
+@keyframes hole-suck { from { opacity: 1; transform: rotate(var(--from, 0deg)) translateX(220px); } to { opacity: 0; transform: rotate(calc(var(--from, 0deg) + 400deg)) translateX(0) scale(.1); } }
