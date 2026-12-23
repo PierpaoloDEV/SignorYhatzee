@@ -26,3 +26,7 @@ export const END_OPTS = [
   { v: '15p', l: 'A 15 punti', points: 15 },
 ];
 export const DEFAULT_END = '60m';
+
+// Quante missioni ha in mano ognuno, valide tutte insieme
+export const HAND_OPTS = [1, 2, 3].map((v) => ({ v, l: `${v}` }));
+export const DEFAULT_HAND = 3;

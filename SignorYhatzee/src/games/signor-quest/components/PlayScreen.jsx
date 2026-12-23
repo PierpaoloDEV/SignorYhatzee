@@ -8,26 +8,44 @@ import { timeLeft, useNow } from '../utils/time';
 import PlayerButtons from '../../../components/PlayerButtons';
 import Popup from './Popup';
 import QuestCard from './QuestCard';
+import { PickQuest } from './QuestHand';
 import RulesInfo from './RulesInfo';
 
-// Cosa può fare un giocatore. step: menu → reveal | accuse → judge | skip
+// Cosa può fare un giocatore. step: menu → pick → reveal | accuse → judge | skip
 function PlayerMenu({ state, player, now, onClose }) {
   const { game, review, complete, accuse, skip } = state;
   const [step, setStep] = useState('menu');
+  const [slot, setSlot] = useState(null); // la missione da rivelare
   const [accused, setAccused] = useState(null);
   useSound(step === 'judge', (judging) => judging && 'gong');
-  const { name, color, quest } = game.players[player];
+  const { name, color, quests } = game.players[player];
+  const one = quests.length === 1;
   const cancel = <button className="btn btn-outline btn-block" onClick={onClose}>Annulla</button>;
   const act = (move) => () => { onClose(); move(); };
 
   if (step === 'skip') {
     return (
-      <ConfirmModal
-        title="Cambiare missione?"
+      <PickQuest
+        hidden
+        player={game.players[player]}
+        title={one ? 'Cambiare missione?' : 'Quale missione cambi?'}
         text={`${name} ${game.sober ? 'perde 1 punto, se ne ha,' : `beve ${SKIP_SIPS} sorso`} e ne riceve un'altra.`}
         confirmLabel={game.sober ? '🔄 Cambio' : '🍺 Bevo e cambio'}
-        onConfirm={act(() => skip(player))}
-        onCancel={onClose}
+        onConfirm={(i) => act(() => skip(player, i))()}
+        onClose={onClose}
+      />
+    );
+  }
+
+  if (step === 'pick') {
+    return (
+      <PickQuest
+        hidden
+        player={game.players[player]}
+        title="Quale hai compiuto?"
+        confirmLabel="📣 Falla vedere a tutti"
+        onConfirm={(i) => { setSlot(i); setStep('reveal'); }}
+        onClose={onClose}
       />
     );
   }
@@ -39,12 +57,12 @@ function PlayerMenu({ state, player, now, onClose }) {
         title={`La missione di ${name}`}
         actions={(
           <div className="btn-row">
-            <button className="btn btn-outline" onClick={act(() => complete(player, false))}>👎 Non vale</button>
-            <button className="btn btn-primary" onClick={act(() => complete(player, true))}>👍 Vale!</button>
+            <button className="btn btn-outline" onClick={act(() => complete(player, slot, false))}>👎 Non vale</button>
+            <button className="btn btn-primary" onClick={act(() => complete(player, slot, true))}>👍 Vale!</button>
           </div>
         )}
       >
-        <QuestCard quest={quest} />
+        <QuestCard quest={quests[slot]} />
         <p className="hint">Leggetela tutti: ce l'ha fatta davvero? Se non siete d'accordo, votate.</p>
       </Modal>
     );
@@ -67,35 +85,31 @@ function PlayerMenu({ state, player, now, onClose }) {
   }
 
   if (step === 'judge') {
-    const target = game.players[accused].name;
+    const target = game.players[accused];
+    const alone = target.quests.length === 1;
     return (
-      <Modal
-        color={game.players[accused].color}
-        title={`👉 ${name} accusa ${target}`}
+      <PickQuest
+        hidden
+        player={target}
+        title={`👉 ${name} accusa ${target.name}`}
+        text={`${name}, di' ad alta voce cosa sta cercando di fare ${target.name}.`}
+        hint={`${alone ? '' : 'Se ha indovinato, tocca la missione scoperta. '}Rispondi sinceramente: a fine partita si vedono tutte!`}
+        noneLabel="😇 Sbagliato"
+        confirmLabel="😱 Beccato"
+        onNone={act(() => accuse(player, accused, null))}
+        onConfirm={(i) => act(() => accuse(player, accused, i))()}
         onClose={onClose}
-        actions={(
-          <>
-            <div className="btn-row">
-              <button className="btn btn-outline" onClick={act(() => accuse(player, accused, false))}>😇 Sbagliato</button>
-              <button className="btn btn-primary" onClick={act(() => accuse(player, accused, true))}>😱 Beccato</button>
-            </div>
-            {cancel}
-          </>
-        )}
-      >
-        <p className="modal-text">{name}, di' ad alta voce cosa sta cercando di fare {target}.</p>
-        <p className="hint">{target}, rispondi sinceramente: a fine partita si vedono tutte le missioni!</p>
-      </Modal>
+      />
     );
   }
 
   return (
     <Modal color={color} title={name} onClose={onClose} actions={cancel}>
       <div className="quest-menu">
-        <button className="btn btn-primary btn-block" onClick={() => setStep('reveal')}>✅ Missione compiuta: rivelala</button>
+        <button className="btn btn-primary btn-block" onClick={() => { setSlot(0); setStep(one ? 'reveal' : 'pick'); }}>✅ Missione compiuta: rivelala</button>
         <button className="btn btn-gold btn-block" onClick={() => setStep('accuse')}>👉 Accuso qualcuno</button>
-        <button className="btn btn-outline btn-block" onClick={act(() => review(player))}>👀 Rileggo la mia missione</button>
-        <button className="btn btn-outline btn-block" onClick={() => setStep('skip')}>🔄 Cambio missione</button>
+        <button className="btn btn-outline btn-block" onClick={act(() => review(player))}>👀 Rileggo {one ? 'la mia missione' : 'le mie missioni'}</button>
+        <button className="btn btn-outline btn-block" onClick={() => setStep('skip')}>🔄 Cambio {one ? '' : 'una '}missione</button>
       </div>
     </Modal>
   );

@@ -6,7 +6,7 @@ import { useSound } from '../../../hooks/useSound';
 import { SKIP_SIPS, accuseWait, canAct, endOf, isAccused } from '../utils/engine';
 import { timeLeft, useNow } from '../utils/time';
 import PlayerButtons from '../../../components/PlayerButtons';
-import QuestCard from './QuestCard';
+import { PickQuest, QuestHand } from './QuestHand';
 import RulesInfo from './RulesInfo';
 
 function AccuseModal({ game, me, now, onAccuse, onClose }) {
@@ -56,16 +56,18 @@ function AccuseModal({ game, me, now, onAccuse, onClose }) {
   );
 }
 
-// Online: la mia missione, i miei tasti e i punti di tutti
+// Online: le mie missioni, i miei tasti e i punti di tutti
 export default function OnlinePlay({ state, onExit }) {
   const { game, secret, online, resetGame, finish, reveal, startAccuse, skip, withdraw, join } = state;
   const now = useNow();
   const [shown, setShown] = useState(false);
   useSound(shown, (on) => on && 'psst');
-  const [open, setOpen] = useState(null); // 'accuse' | 'skip' | 'end'
+  const [open, setOpen] = useState(null); // 'reveal' | 'accuse' | 'skip' | 'end'
   const close = () => setOpen(null);
   const me = game.players.findIndex((p) => p.name === online.me.name);
-  const free = online.isConnected && me >= 0 && canAct(game, me);
+  const free = online.isConnected && me >= 0 && canAct(game, me) && !!secret; // secret: le mie missioni
+  const one = game.hand === 1;
+  const mineToPick = free && { ...game.players[me], quests: secret };
   const mine = game.trials.find((t) => (t.type === 'accuse' ? t.by : t.player) === me);
 
   return (
@@ -81,10 +83,10 @@ export default function OnlinePlay({ state, onExit }) {
         )}
         {me >= 0 && !game.ending && (
           <div className="panel" style={{ '--player-color': game.players[me].color }}>
-            <p className="subtitle">La tua missione segreta</p>
+            <p className="subtitle">{one ? 'La tua missione segreta' : 'Le tue missioni segrete'}</p>
             {shown && secret
-              ? <QuestCard quest={secret} />
-              : <p className="hint">Nascosta: guardala quando nessuno sbircia 🤫</p>}
+              ? <QuestHand quests={secret} fresh={game.players[me].fresh} />
+              : <p className="hint">{one ? 'Nascosta: guardala' : 'Nascoste: guardale'} quando nessuno sbircia 🤫</p>}
             <button className="btn btn-outline btn-block" onClick={() => setShown(!shown)}>{shown ? '🙈 Nascondi' : '👀 Mostra'}</button>
             {mine ? (
               <>
@@ -93,9 +95,9 @@ export default function OnlinePlay({ state, onExit }) {
               </>
             ) : (
               <>
-                <button className="btn btn-primary btn-block" disabled={!free} onClick={() => { setShown(false); reveal(me); }}>✅ Missione compiuta</button>
+                <button className="btn btn-primary btn-block" disabled={!free} onClick={() => { setShown(false); if (one) reveal(me, 0); else setOpen('reveal'); }}>✅ Missione compiuta</button>
                 <button className="btn btn-gold btn-block" disabled={!free} onClick={() => setOpen('accuse')}>👉 Accuso qualcuno</button>
-                <button className="btn btn-outline btn-block" disabled={!free} onClick={() => setOpen('skip')}>🔄 Cambio missione</button>
+                <button className="btn btn-outline btn-block" disabled={!free} onClick={() => setOpen('skip')}>🔄 Cambio {one ? '' : 'una '}missione</button>
               </>
             )}
           </div>
@@ -115,13 +117,23 @@ export default function OnlinePlay({ state, onExit }) {
       {open === 'accuse' && free && (
         <AccuseModal game={game} me={me} now={now} onAccuse={(player, guess) => { close(); startAccuse(me, player, guess); }} onClose={close} />
       )}
-      {open === 'skip' && (
-        <ConfirmModal
-          title="Cambiare missione?"
+      {open === 'reveal' && free && (
+        <PickQuest
+          player={mineToPick}
+          title="Quale hai compiuto?"
+          confirmLabel="📣 Falla vedere a tutti"
+          onConfirm={(slot) => { close(); reveal(me, slot); }}
+          onClose={close}
+        />
+      )}
+      {open === 'skip' && free && (
+        <PickQuest
+          player={mineToPick}
+          title={one ? 'Cambiare missione?' : 'Quale missione cambi?'}
           text={`${game.sober ? 'Perdi 1 punto, se ne hai,' : `Bevi ${SKIP_SIPS} sorso`} e ne ricevi un'altra.`}
           confirmLabel={game.sober ? '🔄 Cambio' : '🍺 Bevo e cambio'}
-          onConfirm={() => { close(); setShown(false); skip(me); }}
-          onCancel={close}
+          onConfirm={(slot) => { close(); setShown(false); skip(me, slot); }}
+          onClose={close}
         />
       )}
       {open === 'end' && (

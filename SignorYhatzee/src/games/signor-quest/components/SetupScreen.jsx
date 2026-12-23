@@ -4,7 +4,7 @@ import Modal from '../../../components/Modal';
 import OptionPicker from '../../../components/OptionPicker';
 import PlayerNames from '../../../components/PlayerNames';
 import SetupPanel from '../../../components/SetupPanel';
-import { END_OPTS, LEVELS, LEVEL_OPTS, MAX_PLAYERS, MIN_PLAYERS } from '../constants';
+import { END_OPTS, HAND_OPTS, LEVELS, LEVEL_OPTS, MAX_PLAYERS, MIN_PLAYERS } from '../constants';
 import RulesInfo from './RulesInfo';
 
 function CustomQuests({ quests, onAdd, onRemove, onClose }) {
@@ -47,7 +47,7 @@ function CustomQuests({ quests, onAdd, onRemove, onClose }) {
 }
 
 export default function SetupScreen({ state, onExit }) {
-  const { game, setPlayerNames, setEnd, startGame, customQuests, addCustom, removeCustom } = state;
+  const { game, setPlayerNames, setEnd, setHand, startGame, customQuests, addCustom, removeCustom } = state;
   const [writing, setWriting] = useState(false);
   const canStart = game.playerNames.filter((n) => n.trim()).length >= MIN_PLAYERS;
 
@@ -60,10 +60,11 @@ export default function SetupScreen({ state, onExit }) {
         startLabel="🎯 Distribuisci le missioni"
         onStart={startGame}
         hint={state.online
-          ? 'Ognuno riceve la missione sul suo telefono. Resta attivo mentre fate gli altri giochi.'
+          ? 'Ognuno riceve le missioni sul suo telefono. Resta attivo mentre fate gli altri giochi.'
           : 'Si gioca in sottofondo: intanto chiacchierate o fate un altro gioco. La partita resta salvata.'}
       >
         <PlayerNames names={game.playerNames} onChange={setPlayerNames} min={MIN_PLAYERS} max={MAX_PLAYERS} />
+        <OptionPicker label="🎯 Missioni a persona" options={HAND_OPTS} value={game.hand} onChange={setHand} />
         <OptionPicker label="🏁 Quando finisce" options={END_OPTS} value={game.end} onChange={setEnd} />
         <button className="btn btn-outline btn-block" onClick={() => setWriting(true)}>
           ✍️ Le vostre missioni{customQuests.length > 0 && ` (${customQuests.length})`}

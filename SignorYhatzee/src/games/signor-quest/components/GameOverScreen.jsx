@@ -18,18 +18,18 @@ export default function GameOverScreen({ state, onExit }) {
   const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
   // Ogni missione della serata, poi quelle rimaste in mano
-  const quests = [
-    ...game.history.map(({ player, quest, outcome, by, guess }) => ({
+  const all = [
+    ...game.history.map(({ player, quests, outcome, by, guess }) => ({
       player,
-      quest,
+      quests,
       note: OUTCOMES[outcome](game.players[by]?.name) + (guess ? `: «${guess}»` : ''),
     })),
-    ...game.players.flatMap(({ quest }, player) => (quest ? [{ player, quest, note: '⌛ Non finita' }] : [])),
-  ].map(({ player, quest, note }, i) => ({
+    ...game.players.flatMap(({ quests }, player) => (quests.length > 0 ? [{ player, quests, note: `⌛ ${quests.length === 1 ? 'Non finita' : 'Non finite'}` }] : [])),
+  ].map(({ player, quests, note }, i) => ({
     key: i,
     title: game.players[player].name,
-    text: quest.text,
-    note: `${LEVELS[quest.level].icon} ${note}`,
+    text: quests.map((q) => <span key={q.text} className="quest-line">{LEVELS[q.level].icon} {q.text}</span>),
+    note,
     color: game.players[player].color,
   }));
 
@@ -47,7 +47,7 @@ export default function GameOverScreen({ state, onExit }) {
       <EndActions onRematch={startGame} onChangePlayers={resetGame} onExit={onExit} />
       <div>
         <h3 className="section-title">Tutte le missioni</h3>
-        <InfoList items={quests} />
+        <InfoList items={all} />
       </div>
     </GameOver>
   );

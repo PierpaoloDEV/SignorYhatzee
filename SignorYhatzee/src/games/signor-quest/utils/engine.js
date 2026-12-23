@@ -1,6 +1,6 @@
 // Regole di Signor Quest, senza grafica. Ogni funzione restituisce una nuova partita.
 import { shuffle } from '../../../utils/players';
-import { COLORS, DEFAULT_END, END_OPTS, MAX_PLAYERS } from '../constants';
+import { COLORS, DEFAULT_END, DEFAULT_HAND, END_OPTS, MAX_PLAYERS } from '../constants';
 import { questsFor } from '../quests';
 
 export const WRONG_SIPS = 1; // chi accusa a torto
@@ -41,27 +41,43 @@ const say = (game, item) => (game.remote
   ? { ...game, news: [...game.news, { ...item, id: game.newsCount }].slice(-NEWS_KEPT), newsCount: game.newsCount + 1 }
   : game);
 
-// Nuova missione per un giocatore. Finite le missioni si rimescolano, tranne quelle in corso
-function deal(game, player) {
+// Nuova missione per un giocatore, al posto di quella in `slot`. È di un livello che non
+// ha già in mano, così può sempre scegliere quanto rischiare. Finite quelle dei livelli
+// che servono si rimescolano, tranne quelle in corso
+function deal(game, player, slot) {
+  const { quests } = game.players[player];
+  const levels = quests.filter((_, i) => i !== slot).map((q) => q.level);
+  const fits = (q) => !levels.includes(q.level);
   let { deck } = game;
-  if (deck.length === 0) {
-    const held = game.players.map((p) => p.quest?.source);
-    deck = shuffle([...questsFor(game.sober), ...game.customQuests].filter((q) => !held.includes(q.text)));
+  if (!deck.some(fits)) {
+    const held = game.players.flatMap((p) => p.quests.map((q) => q.source));
+    const all = [...questsFor(game.sober), ...game.customQuests];
+    deck = [...deck, ...shuffle(all.filter((q) => fits(q) && !held.includes(q.text)))];
   }
-  const [{ text, level }, ...rest] = deck;
+  const drawn = deck.find(fits) ?? deck[0];
+  const { text, level } = drawn;
   const others = game.players.filter((_, i) => i !== player).map((p) => p.name);
   const quest = { source: text, text: text.replaceAll('{nome}', shuffle(others)[0]), level };
+  const hand = [...quests];
+  hand[slot] = quest;
   return {
     ...game,
-    deck: rest,
-    players: patchAt(game.players, player, { quest }),
-    toRead: game.remote ? [] : [...game.toRead, player], // online ognuno la legge sul suo telefono
+    deck: deck.filter((q) => q !== drawn),
+    players: patchAt(game.players, player, { quests: hand, fresh: slot }),
+    toRead: game.remote ? [] : [...game.toRead.filter((i) => i !== player), player], // online ognuno le legge sul suo telefono
   };
 }
 
-const newPlayer = (name, i) => ({ name, color: COLORS[i % COLORS.length], quest: null, points: 0, drunk: 0, given: 0, done: 0 });
+// Riempie la mano. fresh: la missione appena cambiata, qui nessuna in particolare
+function dealHand(game, player) {
+  let next = game;
+  for (let slot = game.players[player].quests.length; slot < game.hand; slot++) next = deal(next, player, slot);
+  return { ...next, players: patchAt(next.players, player, { fresh: null }) };
+}
 
-export function newGame({ playerNames, end, customQuests = [], remote = false, sober = false }, now) {
+const newPlayer = (name, i) => ({ name, color: COLORS[i % COLORS.length], quests: [], fresh: null, points: 0, drunk: 0, given: 0, done: 0 });
+
+export function newGame({ playerNames, end, hand = DEFAULT_HAND, customQuests = [], remote = false, sober = false }, now) {
   const { minutes } = endOf({ end });
   let game = {
     screen: 'play',
@@ -69,32 +85,50 @@ export function newGame({ playerNames, end, customQuests = [], remote = false, s
     sober, // si gioca solo per i punti
     playerNames,
     end,
+    hand, // quante missioni ha ognuno
     customQuests,
     endsAt: minutes ? now + minutes * 60_000 : null,
     players: playerNames.map(newPlayer),
     deck: shuffle([...questsFor(sober), ...customQuests]),
-    toRead: [], // chi deve ancora leggere la sua missione, col telefono in mano
+    toRead: [], // chi deve ancora leggere le sue missioni, col telefono in mano
     queue: [], // finestre da mostrare, una alla volta
-    history: [], // [{ player, quest, outcome: 'done' | 'rejected' | 'caught' | 'wrong' | 'skipped', by }]
+    // [{ player, quests, outcome: 'done' | 'rejected' | 'caught' | 'wrong' | 'skipped', by, guess }]
+    // quests è una sola, tranne che per 'wrong': tutte quelle che aveva chi è stato accusato a torto
+    history: [],
     accusedAt: {}, // 'chi-accusato' -> quando ha sbagliato ad accusarlo
-    // Online, in attesa di risposta: { type: 'reveal', player, quest, votes } o { type: 'accuse', by, player, guess }
+    // Online, in attesa di risposta: { type: 'reveal', player, slot, quest, votes } o { type: 'accuse', by, player, guess }
     trials: [],
     news: [],
     newsCount: 0,
     ending: false, // chiuse le finestre, si passa alla classifica
   };
-  playerNames.forEach((_, i) => { game = deal(game, i); });
+  playerNames.forEach((_, i) => { game = dealHand(game, i); });
   return game;
 }
 
-const log = (game, player, outcome, by, guess) => ({
+/** Le partite salvate quando la missione era sempre una sola */
+export function upgrade(saved) {
+  if (!saved?.players || saved.hand) return saved;
+  return {
+    ...saved,
+    hand: 1,
+    trials: [], // chi aspettava una risposta la richiede
+    players: saved.players.map(({ quest, ...p }) => ({ ...p, quests: quest ? [quest] : [], fresh: null })),
+    history: saved.history.map(({ quest, ...h }) => ({ ...h, quests: [quest] })),
+  };
+}
+
+const has = (game, player, slot) => !!game.players[player]?.quests[slot];
+const log = (game, player, quests, outcome, by, guess) => ({
   ...game,
-  history: [...game.history, { player, quest: game.players[player].quest, outcome, ...(by !== undefined && { by }), ...(guess && { guess }) }],
+  history: [...game.history, { player, quests, outcome, ...(by !== undefined && { by }), ...(guess && { guess }) }],
 });
 
-// Il giocatore ha letto la missione e nascosto il telefono
-export const markRead = (game) => ({ ...game, toRead: game.toRead.slice(1) });
-// Rilegge la sua missione
+// Il giocatore ha letto le missioni e nascosto il telefono
+export const markRead = (game) => ({
+  ...game, toRead: game.toRead.slice(1), players: patchAt(game.players, game.toRead[0], { fresh: null }),
+});
+// Rilegge le sue missioni
 export const review = (game, player) => (canAct(game) ? { ...game, toRead: [player] } : game);
 
 // Chi sta vincendo e chi è ultimo. A pari punti sono tutti in testa e nessuno è ultimo
@@ -121,26 +155,26 @@ export function finish(game) {
 }
 
 // Dopo aver segnato punti: o la partita finisce, o serve una nuova missione
-function proceed(game, player) {
+function proceed(game, player, slot) {
   const { points } = endOf(game);
   if (points && game.players.some((p) => p.points >= points)) {
-    return finish({ ...game, players: patchAt(game.players, player, { quest: null }) });
+    return finish({ ...game, players: patchAt(game.players, player, { quests: game.players[player].quests.filter((_, i) => i !== slot) }) });
   }
-  return deal(game, player);
+  return deal(game, player, slot);
 }
 
 // Missione rivelata a tutti: se il gruppo non la accetta si cambia senza premio
-export function complete(game, player, accepted) {
-  return canAct(game, player) && game.players[player] ? settleReveal(game, player, accepted) : game;
+export function complete(game, player, slot, accepted) {
+  return canAct(game, player) && has(game, player, slot) ? settleReveal(game, player, slot, accepted) : game;
 }
 
-function settleReveal(game, player, accepted) {
-  const { quest } = game.players[player];
-  const told = say(game, { type: accepted ? 'done' : 'rejected', player, quest });
-  if (!accepted) return deal(log(told, player, 'rejected'), player);
+function settleReveal(game, player, slot, accepted) {
+  const quest = game.players[player].quests[slot];
+  const told = log(say(game, { type: accepted ? 'done' : 'rejected', player, quest }), player, [quest], accepted ? 'done' : 'rejected');
+  if (!accepted) return deal(told, player, slot);
   const { level } = quest;
-  const next = add(log(told, player, 'done'), player, { points: level, done: 1 });
-  return proceed({ ...next, queue: [...game.queue, ...gifts(game, [{ type: 'give', from: player, left: level }])] }, player);
+  const next = add(told, player, { points: level, done: 1 });
+  return proceed({ ...next, queue: [...game.queue, ...gifts(game, [{ type: 'give', from: player, left: level }])] }, player, slot);
 }
 
 export const accuseWait = (game, by, player, now) =>
@@ -149,27 +183,33 @@ export const accuseWait = (game, by, player, now) =>
 const canAccuse = (game, by, player, now) =>
   canAct(game, by) && by !== player && !!game.players[by] && !!game.players[player] && accuseWait(game, by, player, now) === 0;
 
-export function accuse(game, by, player, right, now) {
+// found: quale missione è stata scoperta, null se l'accusa è sbagliata
+export function accuse(game, by, player, found, now) {
   if (!canAccuse(game, by, player, now)) return game;
-  return settleAccuse(game, { by, player }, right, now);
+  return settleAccuse(game, { by, player }, found, now);
 }
 
-function settleAccuse(before, { by, player, guess }, right, now) {
-  const { quest } = before.players[player];
-  // La missione di chi è accusato a torto resta segreta
+function settleAccuse(before, { by, player, guess }, found, now) {
+  const right = found !== null;
+  if (right && !has(before, player, found)) return before;
+  const { quests } = before.players[player];
+  const quest = quests[found];
+  // Le missioni di chi è accusato a torto restano segrete
   const game = say(before, right ? { type: 'caught', by, player, quest } : { type: 'wrong', by, player });
   const popup = (item) => (game.remote ? game.queue : [item]);
   if (!right) {
-    const next = punish(log(game, player, 'wrong', by, guess), by, WRONG_SIPS);
+    const next = punish(log(game, player, quests, 'wrong', by, guess), by, WRONG_SIPS);
     return { ...next, accusedAt: { ...game.accusedAt, [`${by}-${player}`]: now }, queue: popup({ type: 'wrong', by, player }) };
   }
-  const next = add(drink(log(game, player, 'caught', by, guess), player, quest.level), by, { points: 1 });
-  return proceed({ ...next, queue: popup({ type: 'caught', by, player, quest }) }, player);
+  const next = add(drink(log(game, player, [quest], 'caught', by, guess), player, quest.level), by, { points: 1 });
+  return proceed({ ...next, queue: popup({ type: 'caught', by, player, quest }) }, player, found);
 }
 
-export function skip(game, player) {
-  if (!canAct(game, player) || !game.players[player]) return game;
-  return deal(punish(log(say(game, { type: 'skipped', player }), player, 'skipped'), player, SKIP_SIPS), player);
+// Cambia una missione, scelta da lui
+export function skip(game, player, slot) {
+  if (!canAct(game, player) || !has(game, player, slot)) return game;
+  const told = log(say(game, { type: 'skipped', player }), player, [game.players[player].quests[slot]], 'skipped');
+  return deal(punish(told, player, SKIP_SIPS), player, slot);
 }
 
 function popQueue(game, at = 0) {
@@ -194,10 +234,10 @@ export function giveSip(game, to, from = game.queue[0]?.from) {
 
 const withoutTrial = (game, trial) => ({ ...game, trials: game.trials.filter((t) => t !== trial) });
 
-// Il giocatore mostra a tutti la missione e chiede se vale
-export function reveal(game, player) {
-  if (!game.remote || !canAct(game, player) || !game.players[player]) return game;
-  return { ...game, trials: [...game.trials, { type: 'reveal', player, quest: game.players[player].quest, votes: {} }] };
+// Il giocatore mostra a tutti una missione e chiede se vale
+export function reveal(game, player, slot) {
+  if (!game.remote || !canAct(game, player) || !has(game, player, slot)) return game;
+  return { ...game, trials: [...game.trials, { type: 'reveal', player, slot, quest: game.players[player].quests[slot], votes: {} }] };
 }
 
 // Decide la maggioranza di chi è collegato; in parità vince chi ha la missione
@@ -209,24 +249,25 @@ export function vote(game, voter, player, ok, present = []) {
   voters.delete(player);
   const yes = Object.values(votes).filter(Boolean).length;
   const no = Object.values(votes).length - yes;
-  if (yes * 2 >= voters.size) return settleReveal(withoutTrial(game, trial), player, true);
-  if (no * 2 > voters.size) return settleReveal(withoutTrial(game, trial), player, false);
+  if (yes * 2 >= voters.size) return settleReveal(withoutTrial(game, trial), player, trial.slot, true);
+  if (no * 2 > voters.size) return settleReveal(withoutTrial(game, trial), player, trial.slot, false);
   return { ...game, trials: game.trials.map((t) => (t === trial ? { ...t, votes } : t)) };
 }
 
 const MAX_GUESS = 140;
 export const isAccused = (game, player) => game.trials.some((t) => t.player === player);
 
-// Accusa scritta: risponde l'accusato dal suo telefono
+// Accusa scritta: l'accusato risponde dal suo telefono con judge()
 export function startAccuse(game, by, player, guess, now) {
   const text = typeof guess === 'string' ? guess.trim().slice(0, MAX_GUESS) : '';
   if (!game.remote || !text || !canAccuse(game, by, player, now) || isAccused(game, player)) return game;
   return { ...game, trials: [...game.trials, { type: 'accuse', by, player, guess: text }] };
 }
 
-export function judge(game, player, right, now) {
+export function judge(game, player, found, now) {
   const trial = game.trials.find((t) => t.type === 'accuse' && t.player === player);
-  return trial ? settleAccuse(withoutTrial(game, trial), trial, !!right, now) : game;
+  if (!trial || (found !== null && !has(game, player, found))) return game;
+  return settleAccuse(withoutTrial(game, trial), trial, found, now);
 }
 
 // Ritira la propria accusa o la missione mostrata, se nessuno risponde
@@ -239,7 +280,7 @@ export function join(game, name) {
   if (!game.remote || game.screen !== 'play' || game.ending || game.players.length >= MAX_PLAYERS) return game;
   if (game.players.some((p) => p.name === name)) return game;
   const players = [...game.players, newPlayer(name, game.players.length)];
-  return say(deal({ ...game, players, playerNames: players.map((p) => p.name) }, players.length - 1), { type: 'join', player: players.length - 1 });
+  return say(dealHand({ ...game, players, playerNames: players.map((p) => p.name) }, players.length - 1), { type: 'join', player: players.length - 1 });
 }
 
 // Quello che possono vedere tutti: niente missioni in corso fino alla fine
@@ -251,7 +292,7 @@ export function publicGame(game) {
     deck: [],
     customQuests: [],
     history: over ? game.history : [],
-    players: over ? game.players : game.players.map((p) => ({ ...p, quest: null })),
+    players: over ? game.players : game.players.map((p) => ({ ...p, quests: [] })),
   };
 }
 

@@ -20,7 +20,7 @@ const RULES = {
     return game.players?.[args[PLAYER_ARG[action]]]?.name;
   },
   publicView: ({ game }) => ({ game: publicGame(game), customQuests: [] }),
-  secretOf: ({ game }, name) => game.players?.find((p) => p.name === name)?.quest,
+  secretOf: ({ game }, name) => game.players?.find((p) => p.name === name)?.quests,
 };
 
 export default function QuestGame({ onExit }) {
@@ -34,7 +34,7 @@ export default function QuestGame({ onExit }) {
   else if (screen === 'over') content = <GameOverScreen state={state} onExit={onExit} />;
   else if (online) content = <OnlinePlay state={state} onExit={onExit} />;
   else if (queue.length === 0 && toRead.length > 0) {
-    // La chiave cambia a ogni lettura: la missione di chi viene dopo parte sempre nascosta
+    // La chiave cambia a ogni lettura: le missioni di chi viene dopo partono sempre nascoste
     content = <ReadScreen key={`${toRead[0]}-${toRead.length}-${history.length}`} state={state} onExit={onExit} />;
   } else content = <PlayScreen state={state} onExit={onExit} />;
 

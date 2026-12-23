@@ -5,6 +5,7 @@ import { newsSound } from '../sounds';
 import { LAST_SIPS, SKIP_SIPS, WRONG_SIPS } from '../utils/engine';
 import PlayerButtons from '../../../components/PlayerButtons';
 import QuestCard from './QuestCard';
+import { PickQuest } from './QuestHand';
 
 const NEWS_MS = 6000;
 const sips = (n) => `${n} ${n === 1 ? 'sorso' : 'sorsi'}`;
@@ -13,8 +14,8 @@ function newsText(item, { players, sober }, me) {
   const name = players[item.player]?.name;
   const by = players[item.by]?.name;
   switch (item.type) {
-    case 'done': return `✅ ${name} ha compiuto la missione: «${item.quest.text}»`;
-    case 'rejected': return `👎 La missione di ${name} non vale`;
+    case 'done': return `✅ ${name} ha compiuto una missione: «${item.quest.text}»`;
+    case 'rejected': return `👎 La missione mostrata da ${name} non vale`;
     case 'caught': return `🚨 ${by} ha beccato ${name}${sober ? '' : `, che beve ${sips(item.quest.level)}`}: «${item.quest.text}»`;
     case 'wrong': return `😇 ${by} ha accusato ${name} a torto e ${sober ? 'perde 1 punto, se ne ha' : `beve ${sips(WRONG_SIPS)}`}`;
     case 'skipped': return `🔄 ${name} cambia missione e ${sober ? 'perde 1 punto, se ne ha' : `beve ${sips(SKIP_SIPS)}`}`;
@@ -57,22 +58,19 @@ function Request({ state, me }) {
 
   if (accusation) {
     const { name, color } = game.players[accusation.by];
+    const quests = state.secret ?? [];
     return (
-      <Modal
-        top
-        color={color}
+      <PickQuest
+        key={accusation.by}
+        player={{ ...game.players[me], color, quests }}
         title={`👉 ${name} ti accusa!`}
-        actions={(
-          <div className="btn-row">
-            <button className="btn btn-outline" onClick={() => judge(me, false)}>😇 Sbagliato</button>
-            <button className="btn btn-primary" onClick={() => judge(me, true)}>😱 Beccato</button>
-          </div>
-        )}
-      >
-        <p className="modal-text">«{accusation.guess}»</p>
-        {state.secret && <QuestCard quest={state.secret} />}
-        <p className="hint">Rispondi sinceramente: a fine partita si vedono tutte le missioni!</p>
-      </Modal>
+        text={`«${accusation.guess}»`}
+        hint={`${quests.length > 1 ? 'Se ha indovinato, tocca la missione scoperta. ' : ''}Rispondi sinceramente: a fine partita si vedono tutte!`}
+        noneLabel="😇 Sbagliato"
+        confirmLabel="😱 Beccato"
+        onNone={() => judge(me, null)}
+        onConfirm={(slot) => judge(me, slot)}
+      />
     );
   }
 

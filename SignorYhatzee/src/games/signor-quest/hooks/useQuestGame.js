@@ -4,17 +4,17 @@ import { useAutosave, useSaved } from '../../../hooks/useAutosave';
 import { uniqueNames } from '../../../utils/players';
 import { useSober } from '../../../utils/sober';
 import { load, save } from '../../../utils/storage';
-import { DEFAULT_END } from '../constants';
+import { DEFAULT_END, DEFAULT_HAND } from '../constants';
 import * as engine from '../utils/engine';
 
-const SETUP = { screen: 'setup', playerNames: ['', '', ''], end: DEFAULT_END };
+const SETUP = { screen: 'setup', playerNames: ['', '', ''], end: DEFAULT_END, hand: DEFAULT_HAND };
 const CUSTOM = 'quest-custom'; // le missioni scritte dal gruppo restano anche per le prossime serate
 
 export function useQuestGame() {
   const net = useOnline();
   const sober = useSober();
   const readSaved = useSaved('quest');
-  const [game, setGame] = useState(() => ({ ...SETUP, ...readSaved() }));
+  const [game, setGame] = useState(() => ({ ...SETUP, ...engine.upgrade(readSaved()) }));
   const [customQuests, setCustomQuests] = useState(() => load(CUSTOM) ?? []);
   useAutosave('quest', game, { playing: game.screen !== 'setup' });
 
@@ -45,11 +45,12 @@ export function useQuestGame() {
     removeCustom: (index) => changeCustom(customQuests.filter((_, i) => i !== index)),
     setPlayerNames: (playerNames) => setGame((g) => ({ ...g, playerNames })),
     setEnd: (end) => setGame((g) => ({ ...g, end })),
+    setHand: (hand) => setGame((g) => ({ ...g, hand })),
     startGame: () => {
       const now = Date.now();
-      setGame((g) => engine.newGame({ playerNames: uniqueNames(g.playerNames), end: g.end, customQuests, remote: !!net, sober }, now));
+      setGame((g) => engine.newGame({ playerNames: uniqueNames(g.playerNames), end: g.end, hand: g.hand, customQuests, remote: !!net, sober }, now));
     },
-    resetGame: () => setGame(({ playerNames, end }) => ({ ...SETUP, playerNames, end })),
+    resetGame: () => setGame(({ playerNames, end, hand }) => ({ ...SETUP, playerNames, end, hand })),
     markRead: play(engine.markRead),
     review: play(engine.review),
     complete: play(engine.complete),
