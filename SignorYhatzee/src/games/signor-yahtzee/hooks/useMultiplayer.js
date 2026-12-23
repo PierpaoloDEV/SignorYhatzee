@@ -1,165 +1,131 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import io from 'socket.io-client';
+import { clear, load, save } from '../../../utils/storage';
 
 const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3001';
+const SESSION = 'yahtzee-room'; // { code, token }: serve a riprendersi il posto
+
+export const hasSavedSession = () => load(SESSION) !== null;
 
 export function useMultiplayer() {
-  const [socket, setSocket] = useState(null);
-  const [roomCode, setRoomCode] = useState(null);
-  const [players, setPlayers] = useState([]);
-  const [isHost, setIsHost] = useState(false);
-  const [error, setError] = useState(null);
+  // La connessione parte solo quando serve: per giocare in locale non occorre.
+  const [socket] = useState(() => io(BACKEND_URL, { autoConnect: false }));
   const [isConnected, setIsConnected] = useState(false);
+  const [isRejoining, setIsRejoining] = useState(hasSavedSession);
+  const [roomCode, setRoomCode] = useState(null);
+  const [playerId, setPlayerId] = useState(null);
+  const [hostId, setHostId] = useState(null);
+  const [players, setPlayers] = useState([]);
+  const [error, setError] = useState(null);
   const [notification, setNotification] = useState(null);
-
-  // Invece di ref+callback, esponiamo lo stato direttamente
   const [lastReceivedState, setLastReceivedState] = useState(null);
-  const [lastReceivedAction, setLastReceivedAction] = useState(null);
-
-  // Ref per le callback (fallback legacy, mantenuto per compatibilita')
-  const onActionReceiveRef = useRef(null);
+  const [actions, setActions] = useState([]); // mosse ricevute, da eseguire una alla volta
+  const notificationTimer = useRef(null);
 
   useEffect(() => {
-    const newSocket = io(BACKEND_URL);
-    setSocket(newSocket);
-
-    newSocket.on('connect', () => {
-      console.log('[MP] Connected, socket.id:', newSocket.id);
+    const enterRoom = ({ code, token, state, ...room }) => {
+      save(SESSION, { code, token });
+      setRoomCode(code);
+      setPlayerId(room.playerId);
+      setHostId(room.hostId);
+      setPlayers(room.players);
+      setActions([]);
+      if (state) setLastReceivedState(state);
+      setError(null);
+      setIsRejoining(false);
       setIsConnected(true);
-    });
-    newSocket.on('disconnect', () => {
-      console.log('[MP] Disconnected');
-      setIsConnected(false);
-    });
+    };
+    const exitRoom = (message) => {
+      clear(SESSION);
+      setRoomCode(null);
+      setPlayers([]);
+      setHostId(null);
+      setLastReceivedState(null);
+      setActions([]);
+      setIsRejoining(false);
+      setError(message);
+    };
 
-    newSocket.on('room_created', ({ code }) => {
-      console.log('[MP] Room created:', code);
-      setRoomCode(code);
-      setIsHost(true);
+    socket.on('connect', () => {
+      setError(null);
+      const session = load(SESSION);
+      // Con una stanza in sospeso si è "connessi" solo dopo esserci rientrati
+      if (session) socket.emit('rejoin_room', session);
+      else setIsConnected(true);
     });
+    socket.on('disconnect', () => setIsConnected(false));
+    socket.on('connect_error', () => setError('Server non raggiungibile, nuovo tentativo in corso…'));
 
-    newSocket.on('joined_successfully', ({ code, players }) => {
-      console.log('[MP] Joined room:', code, 'players:', players);
-      setRoomCode(code);
-      setPlayers(players);
-      setIsHost(false);
+    socket.on('room_created', enterRoom);
+    socket.on('joined_successfully', enterRoom);
+    socket.on('rejoin_failed', ({ message }) => { setIsConnected(true); exitRoom(message); });
+    socket.on('kicked', ({ message }) => exitRoom(message));
+    socket.on('error_message', ({ message }) => setError(message));
+    socket.on('room_updated', (room) => {
+      setPlayers(room.players);
+      setHostId(room.hostId);
     });
-
-    newSocket.on('room_updated', ({ players, hostId }) => {
-      console.log('[MP] Room updated, hostId:', hostId, 'my id:', newSocket.id);
-      setPlayers(players);
-      if (hostId) {
-        setIsHost(hostId === newSocket.id);
-      }
-    });
-
-    newSocket.on('new_host', ({ message }) => {
-      setIsHost(true);
+    socket.on('new_host', ({ message }) => {
       setNotification(message);
-      setTimeout(() => setNotification(null), 5000);
+      clearTimeout(notificationTimer.current);
+      notificationTimer.current = setTimeout(() => setNotification(null), 5000);
     });
+    socket.on('state_updated', ({ state }) => setLastReceivedState(state));
+    socket.on('receive_action', (action) => setActions((queue) => [...queue, action]));
 
-    newSocket.on('kicked', ({ message }) => {
-      setRoomCode(null);
-      setPlayers([]);
-      setIsHost(false);
-      setError(message);
-    });
+    if (hasSavedSession()) socket.connect();
 
-    newSocket.on('error_message', ({ message }) => {
-      setError(message);
-      if (message.includes('disconnesso') || message.includes('chiuso')) {
-        setRoomCode(null);
-        setPlayers([]);
-        setIsHost(false);
-      }
-    });
-
-    // Stato ricevuto dall'host: lo salviamo come stato React
-    newSocket.on('state_updated', ({ state }) => {
-      console.log('[MP] state_updated received, setup:', state?.setup, 'player:', state?.player, 'playerIds:', state?.playerIds);
-      setLastReceivedState(state);
-    });
-
-    // Azione ricevuta (solo host)
-    newSocket.on('receive_action', ({ action, payload, from }) => {
-      console.log('[MP HOST] receive_action:', action, 'from:', from);
-      // Aggiorniamo lo stato per triggerare useEffect nel gameState
-      setLastReceivedAction({ action, payload, from, ts: Date.now() });
-      // Chiamiamo anche il ref per compatibilita' legacy
-      if (onActionReceiveRef.current) onActionReceiveRef.current({ action, payload, from });
-    });
-
-    return () => newSocket.close();
-  }, []);
-
-  const hostRoom = useCallback((playerName) => {
-    if (socket) socket.emit('host_room', { playerName });
+    return () => {
+      clearTimeout(notificationTimer.current);
+      socket.off();
+      socket.disconnect();
+    };
   }, [socket]);
 
-  const joinRoom = useCallback((code, playerName) => {
-    if (socket) socket.emit('join_room', { code, playerName });
+  // I messaggi emessi prima della connessione restano in coda e partono appena
+  // c'è; quelli di gioco invece si scartano, perché sarebbero ormai vecchi.
+  const request = (event, payload) => {
+    setError(null);
+    socket.connect();
+    socket.emit(event, payload);
+  };
+  const emitLive = useCallback((event, payload) => {
+    if (socket.connected) socket.emit(event, payload);
   }, [socket]);
 
-  const leaveRoom = useCallback(() => {
-    if (socket && roomCode) {
-      socket.emit('leave_room', { code: roomCode });
-      setRoomCode(null);
-      setPlayers([]);
-      setIsHost(false);
-    }
-  }, [socket, roomCode]);
+  const syncState = useCallback((state) => emitLive('sync_state', { state }), [emitLive]);
 
-  const syncState = useCallback((state) => {
-    if (socket && isHost && roomCode) {
-      socket.emit('sync_state', { code: roomCode, state });
-    } else {
-      console.warn('[MP] syncState SKIPPED | socket:', !!socket, '| isHost:', isHost, '| roomCode:', roomCode);
-    }
-  }, [socket, isHost, roomCode]);
-
-
-  const sendAction = useCallback((action, payload) => {
-    if (socket && roomCode) {
-      console.log('[MP GUEST] sendAction:', action, 'roomCode:', roomCode);
-      socket.emit('send_action', { code: roomCode, action, payload });
-    } else {
-      console.warn('[MP GUEST] sendAction SKIPPED - socket:', !!socket, 'roomCode:', roomCode);
-    }
-  }, [socket, roomCode]);
-
-  const kickPlayer = useCallback((targetId) => {
-    if (socket && isHost && roomCode) {
-      socket.emit('kick_player', { code: roomCode, targetId });
-    }
-  }, [socket, isHost, roomCode]);
-
-  const closeRoom = useCallback(() => {
-    if (socket && isHost && roomCode) {
-      socket.emit('close_room', { code: roomCode });
-    }
-  }, [socket, isHost, roomCode]);
-
-  const setOnActionReceive = (fn) => { onActionReceiveRef.current = fn; };
+  const leaveRoom = () => {
+    emitLive('leave_room');
+    clear(SESSION);
+    setRoomCode(null);
+    setPlayers([]);
+    setHostId(null);
+    setLastReceivedState(null);
+    setActions([]);
+    setIsRejoining(false);
+    setError(null);
+  };
 
   return {
     isConnected,
+    isRejoining,
     roomCode,
     players,
-    isHost,
+    playerId,
+    isHost: roomCode !== null && hostId === playerId,
     error,
-    hostRoom,
-    joinRoom,
-    syncState,
-    sendAction,
-    kickPlayer,
-    closeRoom,
-    leaveRoom,
-    setOnActionReceive,
     setError,
     notification,
-    socketId: socket?.id,
     lastReceivedState,
-    lastReceivedAction,
+    nextAction: actions[0] ?? null,
+    consumeAction: () => setActions((queue) => queue.slice(1)),
+    hostRoom: (playerName) => request('host_room', { playerName }),
+    joinRoom: (code, playerName) => request('join_room', { code, playerName }),
+    leaveRoom,
+    closeRoom: () => { emitLive('close_room'); leaveRoom(); },
+    kickPlayer: (targetId) => emitLive('kick_player', { targetId }),
+    sendAction: (action, payload) => emitLive('send_action', { action, payload }),
+    syncState,
   };
 }

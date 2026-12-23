@@ -14,8 +14,6 @@ export const CATEGORIES = [
   { key: "chance", label: "Chance" },
 ];
 
-export const DICE_FACES = ["", "⚀", "⚁", "⚂", "⚃", "⚄", "⚅"];
-
 export const BET_OPTS = [
   { v: "NO", l: "NO" },
   { v: "SCELTA", l: "A SCELTA" },
@@ -67,17 +65,4 @@ export const CUSTOM_PART_2 = [
   "quando NON fai punti su (0 pt)",
 ];
 
-export const CUSTOM_PART_3 = [
-  { key: "ones", label: "1 (Assi)" },
-  { key: "twos", label: "2 (Due)" },
-  { key: "threes", label: "3 (Tre)" },
-  { key: "fours", label: "4 (Quattro)" },
-  { key: "fives", label: "5 (Cinque)" },
-  { key: "sixes", label: "6 (Sei)" },
-  { key: "threeKind", label: "Tris" },
-  { key: "fourKind", label: "Poker" },
-  { key: "fullHouse", label: "Full" },
-  { key: "smallStraight", label: "Scala Piccola" },
-  { key: "largeStraight", label: "Scala Grande" },
-  { key: "chance", label: "Chance" },
-];
+export const CUSTOM_PART_3 = CATEGORIES.filter((c) => c.key !== "yahtzee");

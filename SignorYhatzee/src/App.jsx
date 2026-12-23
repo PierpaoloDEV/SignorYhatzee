@@ -1,27 +1,48 @@
-import { useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import HomeCarousel from "./components/HomeCarousel";
-import YahtzeeGame from "./games/signor-yahtzee/YahtzeeGame";
-import DragoScreen from "./games/signor-drago/DragoScreen";
-import LudoGame from "./games/signor-ludo/LudoGame";
-import WheelGame from "./games/signor-wheel/WheelGame";
-import "./App.css";
+import { useAndroidBackButton } from "./hooks/useAndroidBackButton";
+
+const LOADERS = {
+  yahtzee: () => import("./games/signor-yahtzee/YahtzeeGame"),
+  drago: () => import("./games/signor-drago/DragoScreen"),
+  ludo: () => import("./games/signor-ludo/LudoGame"),
+  wheel: () => import("./games/signor-wheel/WheelGame"),
+};
+const SCREENS = Object.fromEntries(Object.entries(LOADERS).map(([id, load]) => [id, lazy(load)]));
+
+// Il gioco aperto sta nella cronologia: "indietro" torna alla home e
+// ricaricando la pagina si resta dove si era.
+const gameFrom = (historyState) => (Object.hasOwn(SCREENS, historyState?.game ?? "") ? historyState.game : null);
 
 export default function App() {
-  const [activeGame, setActiveGame] = useState(null); // null (home) | 'yahtzee' | 'drago' | 'ludo'
+  const [activeGame, setActiveGame] = useState(() => gameFrom(window.history.state));
+  useAndroidBackButton();
 
-  const goHome = () => setActiveGame(null);
+  useEffect(() => {
+    const onPopState = (e) => setActiveGame(gameFrom(e.state));
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
 
-  if (activeGame === "yahtzee") {
-    return <YahtzeeGame onExit={goHome} />;
-  }
-  if (activeGame === "drago") {
-    return <DragoScreen onExit={goHome} />;
-  }
-  if (activeGame === "ludo") {
-    return <LudoGame onExit={goHome} />;
-  }
-  if (activeGame === "wheel") {
-    return <WheelGame onExit={goHome} />;
-  }
-  return <HomeCarousel onSelectGame={setActiveGame} />;
+  // La home compare subito, poi si scaricano i giochi: si aprono senza attese
+  // e restano disponibili anche se nel frattempo cade la connessione.
+  useEffect(() => {
+    const timer = setTimeout(() => Object.values(LOADERS).forEach((load) => load().catch(() => {})), 500);
+    return () => clearTimeout(timer);
+  }, []);
+
+  const openGame = (game) => {
+    window.history.pushState({ game }, "");
+    setActiveGame(game);
+  };
+
+  if (!activeGame) return <HomeCarousel onSelectGame={openGame} />;
+  const Screen = SCREENS[activeGame];
+  return (
+    <div data-game={activeGame}>
+      <Suspense fallback={<div className="app" />}>
+        <Screen onExit={() => window.history.back()} />
+      </Suspense>
+    </div>
+  );
 }

@@ -1,21 +1,32 @@
 import { useCallback, useState } from 'react';
+import { useAutosave } from '../../../hooks/useAutosave';
+import { load } from '../../../utils/storage';
+import { uniqueNames } from '../../../utils/players';
 import { BOARD_SIZE, MAX_PLAYERS, MIN_PLAYERS, PAWN_COLORS, ROLL_ANIM_MS, ROLL_RESULT_PAUSE_MS } from '../constants';
 import { CELLS } from '../constants/cells';
-import { applyLanding } from '../utils/effects';
+import { addLastingEffect, applyLanding, startTurnEffects } from '../utils/effects';
 
 export function useDragoGame() {
-  const [phase, setPhase] = useState('setup'); // 'setup' | 'playing'
-  const [playerNames, setPlayerNames] = useState(['', '']);
-  const [players, setPlayers] = useState([]); // [{ name, color, position }]
-  const [currentPlayerIndex, setCurrentPlayerIndex] = useState(0);
-  const [lastRoll, setLastRoll] = useState(null);
+  const [saved] = useState(() => load('drago') || {});
+  const [phase, setPhase] = useState(saved.phase || 'setup'); // 'setup' | 'playing' | 'over'
+  const [playerNames, setPlayerNames] = useState(saved.playerNames || ['', '']);
+  const [players, setPlayers] = useState(saved.players || []); // [{ name, color, position }]
+  const [currentPlayerIndex, setCurrentPlayerIndex] = useState(saved.currentPlayerIndex || 0);
+  const [lastRoll, setLastRoll] = useState(saved.lastRoll || null);
   const [rolling, setRolling] = useState(false); // animazione di lancio (breve)
   const [resolving, setResolving] = useState(false); // lancio + pausa risultato, fino all'apertura del modale
-  const [activeCell, setActiveCell] = useState(null);
-  const [eventModalOpen, setEventModalOpen] = useState(false);
+  const [activeCell, setActiveCell] = useState(saved.activeCell || null);
+  const [eventModalOpen, setEventModalOpen] = useState(saved.eventModalOpen || false);
+  const [lastingEffects, setLastingEffects] = useState(saved.lastingEffects || []);
+
+  useAutosave(
+    'drago',
+    { phase, playerNames, players, currentPlayerIndex, lastRoll, activeCell, eventModalOpen, lastingEffects },
+    { playing: phase !== 'setup', busy: resolving },
+  );
 
   const startGame = useCallback(() => {
-    const names = playerNames.map((n) => n.trim()).filter(Boolean).slice(0, MAX_PLAYERS);
+    const names = uniqueNames(playerNames).slice(0, MAX_PLAYERS);
     if (names.length < MIN_PLAYERS) return;
 
     setPlayers(names.map((name, i) => ({
@@ -29,8 +40,17 @@ export function useDragoGame() {
     setResolving(false);
     setActiveCell(null);
     setEventModalOpen(false);
+    setLastingEffects([]);
     setPhase('playing');
   }, [playerNames]);
+
+  const landOn = useCallback((index) => {
+    const cell = CELLS[index];
+    setPlayers(applyLanding(players, currentPlayerIndex, index, cell));
+    setLastingEffects((prev) => addLastingEffect(prev, currentPlayerIndex, cell));
+    setActiveCell(cell);
+    setEventModalOpen(true);
+  }, [players, currentPlayerIndex]);
 
   // L'animazione del dado gira per prima; il risultato resta visibile per
   // una pausa (ROLL_RESULT_PAUSE_MS) e solo dopo la pedina avanza davvero
@@ -46,21 +66,29 @@ export function useDragoGame() {
       setRolling(false);
 
       setTimeout(() => {
-        const landedIndex = Math.min(players[currentPlayerIndex].position + roll, BOARD_SIZE - 1);
-        const landedCell = CELLS[landedIndex];
-
-        setPlayers((prev) => applyLanding(prev, currentPlayerIndex, landedIndex, landedCell));
-        setActiveCell(landedCell);
-        setEventModalOpen(true);
+        landOn(Math.min(players[currentPlayerIndex].position + roll, BOARD_SIZE - 1));
         setResolving(false);
       }, ROLL_RESULT_PAUSE_MS);
     }, ROLL_ANIM_MS);
-  }, [currentPlayerIndex, players, eventModalOpen, resolving]);
+  }, [currentPlayerIndex, players, eventModalOpen, resolving, landOn]);
 
   const closeEventModal = useCallback(() => {
+    // Se la casella ha spostato il giocatore, vale anche quella d'arrivo
+    const { position } = players[currentPlayerIndex];
+    if (position !== activeCell.numero - 1) {
+      landOn(position);
+      return;
+    }
+
     setEventModalOpen(false);
-    setCurrentPlayerIndex((i) => (i + 1) % players.length);
-  }, [players.length]);
+    if (position === BOARD_SIZE - 1) {
+      setPhase('over'); // chi raggiunge l'ultima casella vince e la partita finisce
+      return;
+    }
+    const nextIndex = (currentPlayerIndex + 1) % players.length;
+    setLastingEffects((prev) => startTurnEffects(prev, nextIndex));
+    setCurrentPlayerIndex(nextIndex);
+  }, [players, currentPlayerIndex, activeCell, landOn]);
 
   const resetGame = useCallback(() => {
     setPhase('setup');
@@ -84,6 +112,7 @@ export function useDragoGame() {
     resolving,
     activeCell,
     eventModalOpen,
+    lastingEffects,
     startGame,
     rollDice,
     closeEventModal,

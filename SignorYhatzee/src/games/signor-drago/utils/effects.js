@@ -23,6 +23,7 @@ export function applyLanding(players, currentIdx, landedIndex, cell) {
       if (others.length === 0) return next;
       const lowest = others.reduce((min, o) => (o.p.position < min.p.position ? o : min), others[0]);
       const selfPos = next[currentIdx].position;
+      if (lowest.p.position >= selfPos) return next; // è già il più indietro
       next[lowest.i] = { ...next[lowest.i], position: selfPos };
       next[currentIdx] = { ...next[currentIdx], position: lowest.p.position };
       return next;
@@ -43,4 +44,19 @@ export function applyLanding(players, currentIdx, landedIndex, cell) {
     default:
       return next;
   }
+}
+
+// ── Effetti che durano nel tempo: [{ player, cell, turnsLeft }] ──
+
+export function addLastingEffect(effects, player, cell) {
+  if (!cell.durata) return effects;
+  const others = effects.filter((e) => e.player !== player || e.cell !== cell.numero);
+  return [...others, { player, cell: cell.numero, turnsLeft: cell.durata }];
+}
+
+// Da chiamare quando inizia il turno di `player`.
+export function startTurnEffects(effects, player) {
+  return effects
+    .map((e) => (e.player === player ? { ...e, turnsLeft: e.turnsLeft - 1 } : e))
+    .filter((e) => e.turnsLeft > 0);
 }

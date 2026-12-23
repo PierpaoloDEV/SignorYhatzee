@@ -4,46 +4,10 @@ import BoardScreen from "./components/BoardScreen";
 import GameOverScreen from "./components/GameOverScreen";
 import "./ludo.css";
 
+const SCREENS = { setup: SetupScreen, game: BoardScreen, over: GameOverScreen };
+
 export default function LudoGame({ onExit }) {
   const state = useLudoState();
-  const { 
-    screen, setScreen, 
-    playerNames, setPlayerNames, 
-    tokens, finishOrder, startGame, resetGame,
-    pawnsCount, setPawnsCount,
-    diceCount, setDiceCount
-  } = state;
-
-  if (screen === "setup") {
-    return (
-      <SetupScreen
-        playerNames={playerNames}
-        setPlayerNames={setPlayerNames}
-        pawnsCount={pawnsCount}
-        setPawnsCount={setPawnsCount}
-        diceCount={diceCount}
-        setDiceCount={setDiceCount}
-        onStart={startGame}
-        onExit={onExit}
-      />
-    );
-  }
-
-  if (screen === "over") {
-    return (
-      <GameOverScreen
-        finishOrder={finishOrder}
-        playerNames={playerNames}
-        tokens={tokens}
-        onRestart={() => {
-          resetGame();
-          // Keep names, restart immediately
-          setTimeout(() => state.startGame(), 50);
-        }}
-        onExit={onExit}
-      />
-    );
-  }
-
-  return <BoardScreen state={state} onExit={onExit} />;
+  const Screen = SCREENS[state.screen];
+  return <Screen state={state} onExit={onExit} />;
 }

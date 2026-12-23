@@ -1,38 +1,31 @@
-import { DICE_FACES } from "../constants";
+import Die from "../../../components/Die";
 
 export default function DiceArea({ state }) {
-  const { dice, held, rolling, toggleHold, rollsLeft, rollDice, betMode, bet, setShowBetModal, activeRules, isMyTurn } = state;
-
-  const isBetMandatory = betMode === "OBBLIGATORIA";
-
+  const { dice, held, rolling, toggleHold, rollsLeft, rollDice, betMode, bet, setShowBetModal, isMyTurn } = state;
+  const canBet = betMode !== "NO" && rollsLeft === 3 && !bet;
+  const mustBet = canBet && betMode === "OBBLIGATORIA";
 
   return (
     <>
       <div className="dice-row">
-        {dice.map((d, i) => (
-          <button
+        {dice.map((value, i) => (
+          <Die
             key={i}
-            className={`die ${held[i] ? "held" : ""} ${rolling && !held[i] ? "rolling" : ""} ${!isMyTurn ? "disabled-die" : ""}`}
-            onClick={() => isMyTurn && toggleHold(i)}
-            aria-label={`Dado ${i + 1}: ${d}${held[i] ? ", tenuto" : ""}`}
-          >
-            {DICE_FACES[d]}
-          </button>
+            value={value}
+            held={held[i]}
+            rolling={rolling && !held[i]}
+            disabled={!isMyTurn}
+            onClick={() => toggleHold(i)}
+            aria-label={`Dado ${i + 1}: ${value}${held[i] ? ", tenuto" : ""}`}
+          />
         ))}
       </div>
 
-      <button
-        className={`btn btn-primary roll-btn ${rollsLeft === 0 || !isMyTurn || (isBetMandatory && rollsLeft === 3 && !bet) ? "disabled" : ""}`}
-        onClick={() => rollDice()}
-        disabled={rollsLeft === 0 || rolling || !isMyTurn || (isBetMandatory && rollsLeft === 3 && !bet)}
-      >
-        {rolling ? "⏳ Lancio..." : (isBetMandatory && rollsLeft === 3 && !bet) ? "⚠️ Scommetti" : "🎲 Lancia i dadi"}
+      <button className="btn btn-primary btn-block" onClick={rollDice} disabled={rollsLeft === 0 || rolling || !isMyTurn || mustBet}>
+        {rolling ? "⏳ Lancio..." : mustBet ? "⚠️ Prima scommetti" : "🎲 Lancia i dadi"}
       </button>
-
-      {(betMode !== "NO" || isBetMandatory) && rollsLeft === 3 && !bet && isMyTurn && (
-        <button className="btn btn-bet" onClick={() => setShowBetModal(true)}>
-          🎰 Piazza Scommessa
-        </button>
+      {canBet && isMyTurn && (
+        <button className="btn btn-gold btn-block" onClick={() => setShowBetModal(true)}>🎰 Piazza una scommessa</button>
       )}
     </>
   );

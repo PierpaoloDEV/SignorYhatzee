@@ -1,91 +1,37 @@
-import React from "react";
+import Modal from "../../../../components/Modal";
 
-export default function GameManagementModal({ state }) {
-  const { 
-    showManagementModal, 
-    setShowManagementModal, 
-    players, 
-    removePlayer, 
-    restartGame, 
-    resetGame,
-    socketId,
-    playerIds,
-    multiplayerPlayers
-  } = state;
-
-  if (!showManagementModal) return null;
+export default function GameManagementModal({ state, onClose }) {
+  const { setShowManagementModal, players, removePlayer, restartGame, isMultiplayer, myId, playerIds, roomPlayers } = state;
+  const close = () => setShowManagementModal(false);
+  const isMe = (i) => isMultiplayer && playerIds[i] === myId;
+  const isOffline = (i) => roomPlayers.some((p) => p.id === playerIds[i] && !p.connected);
 
   return (
-    <div className="popup-overlay" style={{ zIndex: 10000 }}>
-      <div className="popup" style={{ width: '90%', maxWidth: '400px', background: 'rgba(20, 20, 25, 0.95)', border: '2px solid var(--accent)' }}>
-        <h2 style={{ marginBottom: '20px', color: 'var(--accent)' }}>⚙️ Gestione Partita</h2>
-        
-        <div className="management-section" style={{ marginBottom: '25px', textAlign: 'left' }}>
-          <h3 style={{ fontSize: '1rem', marginBottom: '10px', color: 'var(--gold)' }}>Giocatori Attivi</h3>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            {players.map((name, i) => (
-              <div key={i} style={{ 
-                display: 'flex', 
-                justifyContent: 'space-between', 
-                alignItems: 'center',
-                padding: '8px 12px',
-                background: 'rgba(255,255,255,0.05)',
-                borderRadius: '8px'
-              }}>
-                <span style={{ fontWeight: 'bold' }}>{name} {socketId && playerIds[i] === socketId ? '(Tu)' : ''}</span>
-                {socketId && playerIds[i] !== socketId && (
-                  <button 
-                    className="btn btn-outline" 
-                    style={{ 
-                      padding: '4px 8px', 
-                      fontSize: '0.8rem', 
-                      borderColor: '#ff4d4d', 
-                      color: '#ff4d4d',
-                      minWidth: 'auto'
-                    }}
-                    onClick={() => {
-                      removePlayer(i);
-                    }}
-                  >
-                    Rimuovi ❌
-                  </button>
-                )}
-              </div>
-            ))}
+    <Modal
+      top
+      title="⚙️ Gestione partita"
+      onClose={close}
+      actions={(
+        <>
+          <button className="btn btn-primary btn-block" onClick={() => { restartGame(); close(); }}>🔄 Ricomincia la partita</button>
+          <button className="btn btn-danger btn-block" onClick={() => { close(); onClose(); }}>
+            {isMultiplayer ? "🚪 Chiudi la stanza" : "🗑️ Abbandona la partita"}
+          </button>
+          <button className="btn btn-outline btn-block" onClick={close}>Chiudi</button>
+        </>
+      )}
+    >
+      <h3 className="section-title">Giocatori</h3>
+      <div className="info-list">
+        {players.map((name, i) => (
+          <div key={name} className="info-item manage-row">
+            <b>{name}{isMe(i) && " (Tu)"}{isOffline(i) && " 📡 disconnesso"}</b>
+            {!isMe(i) && (isMultiplayer || players.length > 2) && (
+              <button className="btn btn-danger btn-small" onClick={() => removePlayer(i)}>Rimuovi</button>
+            )}
           </div>
-        </div>
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-          <button 
-            className="btn btn-primary" 
-            style={{ background: 'var(--gold)', color: '#000' }}
-            onClick={() => {
-              restartGame();
-              setShowManagementModal(false);
-            }}
-          >
-            🔄 Ricomincia Partita
-          </button>
-          
-          <button 
-            className="btn btn-outline" 
-            onClick={() => {
-              resetGame();
-              setShowManagementModal(false);
-            }}
-          >
-            🏠 Torna al Menu
-          </button>
-
-          <button 
-            className="btn btn-outline" 
-            style={{ marginTop: '10px' }}
-            onClick={() => setShowManagementModal(false)}
-          >
-            Chiudi
-          </button>
-        </div>
+        ))}
       </div>
-    </div>
+    </Modal>
   );
 }

@@ -1,99 +1,42 @@
-import { useState } from "react";
-import { COLOR_LABELS, COLORS } from "../hooks/useLudoState";
+import GameHeader from "../../../components/GameHeader";
+import OptionPicker from "../../../components/OptionPicker";
+import { COLORS, COLOR_HEX, COLOR_LABELS } from "../utils/engine";
 
-const PAWNS_OPTS = [1, 2, 3, 4];
-const DICE_OPTS = [1, 2];
+const PAWNS_OPTS = [1, 2, 3, 4].map((v) => ({ v, l: v }));
+const DICE_OPTS = [1, 2].map((v) => ({ v, l: v }));
 
-function cycleOption(current, options, direction) {
-  const currentIndex = options.indexOf(current);
-  if (currentIndex === -1) return options[0];
-  const nextIndex = (currentIndex + direction + options.length) % options.length;
-  return options[nextIndex];
-}
-
-export default function SetupScreen({ playerNames, setPlayerNames, pawnsCount, setPawnsCount, diceCount, setDiceCount, onStart, onExit }) {
-  const [error, setError] = useState("");
-
-  const handleStart = () => {
-    const filled = playerNames.filter((n) => n.trim() !== "");
-    if (filled.length < 2) {
-      setError("Inserisci almeno 2 nomi giocatori.");
-      return;
-    }
-    setError("");
-    onStart();
-  };
-
-  const colorStyles = {
-    red: { border: "2px solid #ef4444", color: "#ef4444" },
-    blue: { border: "2px solid #3b82f6", color: "#3b82f6" },
-    yellow: { border: "2px solid #f59e0b", color: "#f59e0b" },
-    green: { border: "2px solid #22c55e", color: "#22c55e" },
-  };
+export default function SetupScreen({ state, onExit }) {
+  const { playerNames, setPlayerNames, pawnsCount, setPawnsCount, diceCount, setDiceCount, startGame } = state;
+  const canStart = playerNames.filter((n) => n.trim()).length >= 2;
 
   return (
-    <div className="app setup-screen">
-      <button className="back-btn" onClick={onExit}>← Altri giochi</button>
-      <h1 className="title">♟️ Signor Ludo</h1>
-      
-      <div className="glass-panel" style={{ width: '100%', maxWidth: '600px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '24px' }}>
-        <p className="subtitle" style={{ margin: 0 }}>Inserisci i giocatori (min 2)</p>
-        
-        <div className="input-grid">
-          {COLORS.map((c, i) => (
-            <div key={c} className="ludo-player-input-row" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <div className="ludo-color-dot" style={{ background: c === "yellow" ? "#f59e0b" : c === "blue" ? "#3b82f6" : c, width: '20px', height: '20px', borderRadius: '50%' }} />
-              <input
-                className="player-input neon-input"
-                style={{ ...colorStyles[c], flex: 1, margin: 0 }}
-                placeholder={COLOR_LABELS[c]}
-                value={playerNames[i]}
-                onChange={(e) => {
-                  const next = [...playerNames];
-                  next[i] = e.target.value;
-                  setPlayerNames(next);
-                }}
-                maxLength={16}
-              />
-            </div>
+    <div className="app">
+      <GameHeader game="ludo" onBack={onExit} />
+      <div className="panel">
+        <p className="subtitle">Inserisci i giocatori (da 2 a 4): i colori senza nome non giocano</p>
+        <div className="player-names">
+          {COLORS.map((color, i) => (
+            <input
+              key={color}
+              className="text-input"
+              style={{ "--field-color": COLOR_HEX[color] }}
+              placeholder={COLOR_LABELS[color]}
+              aria-label={COLOR_LABELS[color]}
+              value={playerNames[i]}
+              maxLength={16}
+              onChange={(e) => setPlayerNames(playerNames.map((n, j) => (j === i ? e.target.value : n)))}
+            />
           ))}
         </div>
-
-        <div className="settings-panel" style={{ display: 'flex', gap: '20px', width: '100%', flexWrap: 'wrap' }}>
-          <div className="setting-card">
-            <label style={{ fontWeight: 'bold', fontSize: '0.9rem', color: 'var(--muted)', textTransform: 'uppercase' }}>♟️ Pedine</label>
-            <div className="custom-select-premium">
-              <button className="select-btn" type="button" onClick={() => setPawnsCount(cycleOption(pawnsCount, PAWNS_OPTS, -1))}>◀</button>
-              <span style={{ fontWeight: 'bold', fontSize: '0.9rem', textAlign: 'center', flex: 1 }}>{pawnsCount}</span>
-              <button className="select-btn" type="button" onClick={() => setPawnsCount(cycleOption(pawnsCount, PAWNS_OPTS, 1))}>▶</button>
-            </div>
-          </div>
-
-          <div className="setting-card">
-            <label style={{ fontWeight: 'bold', fontSize: '0.9rem', color: 'var(--muted)', textTransform: 'uppercase' }}>🎲 Dadi</label>
-            <div className="custom-select-premium">
-              <button className="select-btn" type="button" onClick={() => setDiceCount(cycleOption(diceCount, DICE_OPTS, -1))}>◀</button>
-              <span style={{ fontWeight: 'bold', fontSize: '0.9rem', textAlign: 'center', flex: 1 }}>{diceCount}</span>
-              <button className="select-btn" type="button" onClick={() => setDiceCount(cycleOption(diceCount, DICE_OPTS, 1))}>▶</button>
-            </div>
-          </div>
+        <div className="options">
+          <OptionPicker label="♟️ Pedine" options={PAWNS_OPTS} value={pawnsCount} onChange={setPawnsCount} />
+          <OptionPicker label="🎲 Dadi" options={DICE_OPTS} value={diceCount} onChange={setDiceCount} />
         </div>
-
-        {error && <p className="error-text">{error}</p>}
-
-        <button className="btn btn-primary" style={{ width: '100%', padding: '16px' }} onClick={handleStart}>
-          🎲 Inizia Partita
-        </button>
-
-        <div className="ludo-rules-preview glass-panel" style={{ marginTop: '0', width: '100%', textAlign: 'left', padding: '16px', background: 'rgba(0,0,0,0.2)' }}>
-          <h3 style={{ margin: '0 0 10px 0' }}>📖 Regole base</h3>
-          <ul style={{ margin: 0, paddingLeft: '20px' }}>
-            <li>🎲 Tira il dado — con <strong>6</strong> esci dal tabellone e ritiri</li>
-            <li>💥 Atterri su una pedina avversaria → la rimandi a casa</li>
-            <li>⭐ Le celle con la stella sono <strong>sicure</strong></li>
-            <li>🏁 Porta tutte e {pawnsCount} le pedine in centro per vincere!</li>
-          </ul>
-        </div>
+        <button className="btn btn-primary btn-block" disabled={!canStart} onClick={startGame}>🚀 Inizia la partita</button>
+        <p className="hint">
+          Con 6 esci di casa e ritiri. Se raggiungi un avversario lo rimandi a casa, tranne sulle ⭐.
+          Vince chi porta per primo {pawnsCount === 1 ? "la pedina" : `le ${pawnsCount} pedine`} al traguardo 🏁
+        </p>
       </div>
     </div>
   );

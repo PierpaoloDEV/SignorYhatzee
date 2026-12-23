@@ -1,121 +1,136 @@
-import { useState, useEffect, useRef } from "react";
-import { CATEGORIES, SPECIAL_RULES } from "../constants";
-import { calculateScore, rollRandom, getCounts, hasOfAKind } from "../utils/gameHelpers";
-import { triggerHaptic, triggerSuccess } from "../utils/haptics";
+import { useEffect, useRef, useState } from "react";
+import { BET_OPTS, CATEGORIES, RULES_MODE_OPTS, SPECIAL_RULES, TRAP_OPTS } from "../constants";
+import { calculateScore, rollRandom, getCounts, hasOfAKind, isGameComplete, resolveRule } from "../utils/gameHelpers";
+import { triggerHaptic } from "../utils/haptics";
+import { shuffle, uniqueNames } from "../../../utils/players";
+import { useAutosave } from "../../../hooks/useAutosave";
+import { clear } from "../../../utils/storage";
 
-export function useGameState(multiplayer = null) {
-  const {
-    isHost = false,
-    isConnected = false,
-    syncState = () => { },
-    sendAction = () => { },
-    socketId = null
-  } = multiplayer || {};
+const FRESH_DICE = [1, 1, 1, 1, 1];
+const NONE_HELD = [false, false, false, false, false];
 
-  const [setup, setSetup] = useState(true);
+// Cosa resta da fare dopo aver chiuso il popup:
+//   midTurn  il turno continua (altrimenti passa al prossimo)
+//   pickers  bevute da assegnare con "Chi beve?"
+//   trap     piazzare una trappola
+//   yahtzee  creare una nuova regola
+const NOTHING_PENDING = { midTurn: false, pickers: [], trap: false, yahtzee: false };
+
+const validOption = (options, value, fallback) => (options.some((o) => o.v === value) ? value : fallback);
+
+/**
+ * Stato e regole della partita.
+ * - multiplayer: valore di useMultiplayer se si gioca online, altrimenti null.
+ *   Online l'host esegue le regole e invia lo stato; gli altri lo ricevono e
+ *   gli mandano le proprie mosse.
+ * - saved: partita locale da riprendere, se c'è.
+ */
+export function useGameState(multiplayer = null, saved = null) {
+  const isHost = !!multiplayer?.isHost;
+  const isGuest = !!multiplayer && !isHost;
+  const myId = multiplayer?.playerId ?? null;
+  const syncState = multiplayer?.syncState;
+  const roomPlayers = multiplayer?.players;
+  const init = saved || {};
+
+  const [setup, setSetup] = useState(init.setup ?? true);
   const [playerNames, setPlayerNames] = useState(["", "", "", ""]);
-  const [players, setPlayers] = useState([]);
-  const [betMode, setBetMode] = useState("SCELTA");
-  const [trapMode, setTrapMode] = useState("VISIBILE");
-  const [betWithTrap, setBetWithTrap] = useState(false);
-  const [rulesMode, setRulesMode] = useState("SOLO_YAHTZEE");
-  const [roundCount, setRoundCount] = useState(0);
-
-  const [dice, setDice] = useState([1, 1, 1, 1, 1]);
-  const [held, setHeld] = useState([false, false, false, false, false]);
-  const [rollsLeft, setRollsLeft] = useState(3);
-  const [player, setPlayer] = useState(0);
-  const [scores, setScores] = useState([]);
+  const [players, setPlayers] = useState(init.players ?? []);
   const [playerIds, setPlayerIds] = useState([]);
+  const [betMode, setBetMode] = useState(init.betMode ?? "SCELTA");
+  const [trapMode, setTrapMode] = useState(init.trapMode ?? "VISIBILE");
+  const [betWithTrap, setBetWithTrap] = useState(init.betWithTrap ?? false);
+  const [rulesMode, setRulesMode] = useState(init.rulesMode ?? "SOLO_YAHTZEE");
+  const [roundCount, setRoundCount] = useState(init.roundCount ?? 0);
+
+  const [dice, setDice] = useState(init.dice ?? FRESH_DICE);
+  const [held, setHeld] = useState(init.held ?? NONE_HELD);
+  const [rollsLeft, setRollsLeft] = useState(init.rollsLeft ?? 3);
+  const [player, setPlayer] = useState(init.player ?? 0);
+  const [scores, setScores] = useState(init.scores ?? []);
   const [rolling, setRolling] = useState(false);
 
-  const [popup, setPopup] = useState(null);
-  const [popupDrinkers, setPopupDrinkers] = useState(null);
-  const [bet, setBet] = useState(null);
+  const [popup, setPopup] = useState(init.popup ?? null);
+  const [popupDrinkers, setPopupDrinkers] = useState(init.popupDrinkers ?? null);
+  const [pending, setPending] = useState(init.pending ?? NOTHING_PENDING);
+  const [bet, setBet] = useState(init.bet ?? null);
+  const [traps, setTraps] = useState(init.traps ?? []);
+  const [activeRules, setActiveRules] = useState(init.activeRules ?? []);
+  const [triggeredRulesThisTurn, setTriggeredRulesThisTurn] = useState(init.triggeredRulesThisTurn ?? []);
+  const [lastPlayedCategory, setLastPlayedCategory] = useState(init.lastPlayedCategory ?? null);
+  const [drinkStats, setDrinkStats] = useState(init.drinkStats ?? {}); // { [playerName]: sorsi }
+  const [showTrapModal, setShowTrapModal] = useState(init.showTrapModal ?? false);
+  const [showRuleModal, setShowRuleModal] = useState(init.showRuleModal ?? false);
+  const [showPlayerPicker, setShowPlayerPicker] = useState(init.showPlayerPicker ?? false);
+
+  // Solo locali: non vengono né salvati né inviati agli altri
   const [showBetModal, setShowBetModal] = useState(false);
-  const [traps, setTraps] = useState([]);
-  const [showTrapModal, setShowTrapModal] = useState(false);
-  const [showYahtzeeAnim, setShowYahtzeeAnim] = useState(false);
-    const [nicoPenaltyApplied, setNicoPenaltyApplied] = useState(false);
-
-  const [activeRules, setActiveRules] = useState([]);
-  const [pendingYahtzee, setPendingYahtzee] = useState(false);
-  const [pendingTrap, setPendingTrap] = useState(false);
-  const [showRuleModal, setShowRuleModal] = useState(false);
   const [showManagementModal, setShowManagementModal] = useState(false);
-  const [midTurnPopup, setMidTurnPopup] = useState(false);
-  const [triggeredRulesThisTurn, setTriggeredRulesThisTurn] = useState([]);
-  const [lastPlayedCategory, setLastPlayedCategory] = useState(null);
-  const [popupPickerEvents, setPopupPickerEvents] = useState([]);
-  const [showPlayerPicker, setShowPlayerPicker] = useState(false);
-  const [drinkStats, setDrinkStats] = useState({}); // { [playerName]: totalSips }
+  const rollTimer = useRef(null);
 
-  // Refs per evitare stale closure in handleClosePopup (critico per multiplayer)
-  const midTurnPopupRef = useRef(false);
-  const pendingTrapRef = useRef(false);
-  const pendingYahtzeeRef = useRef(false);
-  const popupPickerEventsRef = useRef([]);
-  const pendingAfterPickerRef = useRef({ trap: false, yahtzee: false });
+  const snapshot = {
+    setup, players, playerIds, betMode, trapMode, betWithTrap, rulesMode, roundCount,
+    dice, held, rollsLeft, player, scores, rolling, popup, popupDrinkers, pending,
+    bet, traps, activeRules, triggeredRulesThisTurn, lastPlayedCategory, drinkStats,
+    showTrapModal, showRuleModal, showPlayerPicker,
+  };
 
-  // --- MULTIPLAYER SYNC (GUEST): reagisce a lastReceivedState come dep React stabile ---
+  // --- SINCRONIZZAZIONE ---
+  // Lo stato ricevuto si applica durante il render (non in un effetto): così
+  // chi rientra come host non invia mai agli altri uno stato vuoto.
+  const received = multiplayer?.lastReceivedState ?? null;
+  const [applied, setApplied] = useState(null);
+  if (received && received !== applied) {
+    setApplied(received);
+    setSetup(received.setup ?? true);
+    setPlayers(received.players ?? []);
+    setPlayerIds(received.playerIds ?? []);
+    setBetMode(validOption(BET_OPTS, received.betMode, "SCELTA"));
+    setTrapMode(validOption(TRAP_OPTS, received.trapMode, "VISIBILE"));
+    setBetWithTrap(!!received.betWithTrap);
+    setRulesMode(validOption(RULES_MODE_OPTS, received.rulesMode, "SOLO_YAHTZEE"));
+    setRoundCount(received.roundCount ?? 0);
+    setDice(received.dice ?? FRESH_DICE);
+    setHeld(received.held ?? NONE_HELD);
+    setRollsLeft(received.rollsLeft ?? 3);
+    setPlayer(received.player ?? 0);
+    setScores(received.scores ?? []);
+    setRolling(isGuest && !!received.rolling);
+    setPopup(received.popup ?? null);
+    setPopupDrinkers(received.popupDrinkers ?? null);
+    setPending(received.pending ?? NOTHING_PENDING);
+    setBet(received.bet ?? null);
+    setTraps(received.traps ?? []);
+    setActiveRules(received.activeRules ?? []);
+    setTriggeredRulesThisTurn(received.triggeredRulesThisTurn ?? []);
+    setLastPlayedCategory(received.lastPlayedCategory ?? null);
+    setDrinkStats(received.drinkStats ?? {});
+    setShowTrapModal(!!received.showTrapModal);
+    setShowRuleModal(!!received.showRuleModal);
+    setShowPlayerPicker(!!received.showPlayerPicker);
+  }
+
+  // Se si diventa host a metà lancio, il timer era sul telefono del vecchio
+  // host: si annulla il lancio e il giocatore può ripeterlo.
+  const [wasHost, setWasHost] = useState(isHost);
+  if (isHost !== wasHost) {
+    setWasHost(isHost);
+    if (isHost) setRolling(false);
+  }
+
+  const snapshotJson = JSON.stringify(snapshot);
   useEffect(() => {
-    if (!isHost && multiplayer?.lastReceivedState) {
-      const remoteState = multiplayer.lastReceivedState;
-      console.log('[GS GUEST] Applying remote state | setup:', remoteState.setup, '| player:', remoteState.player, '| playerIds:', remoteState.playerIds);
-      setSetup(remoteState.setup);
-      setPlayers(remoteState.players);
-      setDice(remoteState.dice);
-      setHeld(remoteState.held);
-      setRollsLeft(remoteState.rollsLeft);
-      setPlayer(remoteState.player);
-      setScores(remoteState.scores);
-      setPlayerIds(remoteState.playerIds || []);
-      setRolling(remoteState.rolling);
-      setPopup(remoteState.popup);
-      setPopupDrinkers(remoteState.popupDrinkers ?? null);
-      setBet(remoteState.bet);
-      setTraps(remoteState.traps);
-      setActiveRules(remoteState.activeRules);
-      setShowBetModal(remoteState.showBetModal);
-      setShowTrapModal(remoteState.showTrapModal);
-      setShowRuleModal(remoteState.showRuleModal);
-      if (remoteState.betMode) setBetMode(remoteState.betMode);
-      if (remoteState.trapMode) setTrapMode(remoteState.trapMode);
-      if (remoteState.betWithTrap !== undefined) setBetWithTrap(remoteState.betWithTrap);
-      if (remoteState.rulesMode) setRulesMode(remoteState.rulesMode);
-      if (remoteState.roundCount !== undefined) setRoundCount(remoteState.roundCount);
-      if (remoteState.lastPlayedCategory !== undefined) setLastPlayedCategory(remoteState.lastPlayedCategory ?? null);
-      setPopupPickerEvents(remoteState.popupPickerEvents || []);
-      setShowPlayerPicker(remoteState.showPlayerPicker || false);
-      if (remoteState.drinkStats) setDrinkStats(remoteState.drinkStats);
-    }
-  }, [multiplayer?.lastReceivedState, isHost]);
+    if (isHost) syncState(JSON.parse(snapshotJson));
+  }, [isHost, syncState, snapshotJson]);
 
+  useAutosave("yahtzee", snapshot, { playing: !setup, busy: !!multiplayer || rolling });
+
+  // Un vecchio lancio non deve scrivere su uno stato appena ricevuto o smontato
+  useEffect(() => () => clearTimeout(rollTimer.current), [applied]);
+  // Turno azzerato a metà lancio: il risultato non deve più arrivare
   useEffect(() => {
-    if (multiplayer && isHost && syncState) {
-      syncState({
-        setup, players, dice, held, rollsLeft, player, scores, rolling, playerIds,
-        popup, popupDrinkers, bet, traps, activeRules, showBetModal, showTrapModal, showRuleModal,
-        betMode, trapMode, rulesMode, roundCount, betWithTrap, lastPlayedCategory,
-        popupPickerEvents, showPlayerPicker, drinkStats
-      });
-    }
-  }, [setup, players, dice, held, rollsLeft, player, scores, rolling, playerIds, popup, popupDrinkers, bet, traps, activeRules, showBetModal, showTrapModal, showRuleModal, betMode, trapMode, rulesMode, roundCount, betWithTrap, lastPlayedCategory, popupPickerEvents, showPlayerPicker, drinkStats, isHost, syncState]);
-
-
-  // AUTO-REMOVE DISCONNECTED PLAYERS (Host only)
-  useEffect(() => {
-    if (isHost && !setup && multiplayer?.players) {
-      const currentSocketIds = multiplayer.players.map(p => p.id);
-      playerIds.forEach((id, index) => {
-        if (!currentSocketIds.includes(id)) {
-          console.log(`Auto-removing disconnected player at index ${index} (ID: ${id})`);
-          removePlayer(index);
-        }
-      });
-    }
-  }, [multiplayer?.players, isHost, setup, playerIds]);
-
+    if (!rolling) clearTimeout(rollTimer.current);
+  }, [rolling]);
 
   // Calcolo dadi alti giocatore p
   const getUpperScore = (p) => {
@@ -251,101 +266,121 @@ export function useGameState(multiplayer = null) {
     }
   };
 
-  // Wrapper che aggiorna sia lo stato che il ref corrispondente
-  const setMidTurnPopupSafe = (val) => { midTurnPopupRef.current = val; setMidTurnPopup(val); };
-  const setPendingTrapSafe = (val) => { pendingTrapRef.current = val; setPendingTrap(val); };
-  const setPendingYahtzeeSafe = (val) => { pendingYahtzeeRef.current = val; setPendingYahtzee(val); };
-  const setPopupPickerEventsSafe = (val) => { popupPickerEventsRef.current = val; setPopupPickerEvents(val); };
-
-  const triggerChaosRule = (currentActiveRules = activeRules) => {
+  const triggerChaosRule = (currentActiveRules) => {
     const inactiveRules = SPECIAL_RULES.filter(sr => !currentActiveRules.some(ar => ar.key === sr.key));
     if (inactiveRules.length > 0) {
-      const randomRule = inactiveRules[Math.floor(Math.random() * inactiveRules.length)];
-      setActiveRules(prev => [...prev, { type: "special", ...randomRule }]);
+      const randomRule = shuffle(inactiveRules)[0];
+      setActiveRules([...currentActiveRules, { type: "special", ...randomRule }]);
       setPopup(`💥 MODALITÀ CAOS! 💥\n\nIl gioco ha attivato automaticamente una regola speciale:\n\n✨ ${randomRule.title} ✨\n${randomRule.desc}`);
-      setMidTurnPopupSafe(true);
     } else {
       setPopup("💥 MODALITÀ CAOS! 💥\n\nIl caos ha raggiunto il suo apice! Tutte le regole speciali sono già attive! 🍻");
-      setMidTurnPopupSafe(true);
     }
+    setPending({ ...NOTHING_PENDING, midTurn: true });
   };
 
-  const startGame = (overrideNames = null, overrideIds = null) => {
-    const namesSource = overrideNames || playerNames;
-    const idsSource = overrideIds || [];
+  const resetTurn = () => {
+    setRolling(false);
+    setDice(FRESH_DICE);
+    setHeld(NONE_HELD);
+    setRollsLeft(3);
+    setBet(null);
+    setPopup(null);
+    setPopupDrinkers(null);
+    setPending(NOTHING_PENDING);
+    setTriggeredRulesThisTurn([]);
+    setShowBetModal(false);
+    setShowTrapModal(false);
+    setShowRuleModal(false);
+    setShowPlayerPicker(false);
+  };
 
-    // Pulisci e deduplica nomi
-    const validNames = [];
-    const validIds = [];
-
-    namesSource.forEach((n, i) => {
-      if (n && n.trim() !== "") {
-        validNames.push(n.trim());
-        if (idsSource[i]) validIds.push(idsSource[i]);
-      }
-    });
-
-    if (validNames.length < 2) return;
-
-    // Shuffle player order to ensure random starting positions
-    const shuffled = validNames.map((name, i) => ({ name, id: validIds[i] })).sort(() => Math.random() - 0.5);
-    const shuffledNames = shuffled.map(p => p.name);
-    const shuffledIds = shuffled.map(p => p.id);
-    setPlayers(shuffledNames);
-    setScores(shuffledNames.map(() => ({})));
-    setPlayerIds(shuffledIds);
+  const beginMatch = (names, ids) => {
+    resetTurn();
+    setPlayers(names);
+    setPlayerIds(ids);
+    setScores(names.map(() => ({})));
+    setPlayer(0);
     setRoundCount(0);
+    setTraps([]);
+    setActiveRules([]);
+    setLastPlayedCategory(null);
     setDrinkStats({});
     setSetup(false);
+    if (rulesMode.startsWith("CAOS")) triggerChaosRule([]);
+  };
 
-    if (rulesMode.startsWith("CAOS")) {
-      triggerChaosRule([]);
+  // roomMembers: [{ id, name }] nelle partite online
+  const startGame = (roomMembers = null) => {
+    const members = roomMembers ?? uniqueNames(playerNames).map((name) => ({ name, id: null }));
+    if (members.length < 2) return;
+    const order = shuffle(members);
+    beginMatch(order.map((m) => m.name), roomMembers ? order.map((m) => m.id) : []);
+  };
+
+  const restartGame = () => beginMatch(players, playerIds);
+
+  const isMyTurn = multiplayer
+    ? multiplayer.isConnected && playerIds.length > 0 && playerIds[player] === myId
+    : true;
+
+  // Instrada una mossa del giocatore: online i guest la mandano all'host,
+  // altrimenti si esegue qui.
+  const play = (action, payload) => {
+    if (!isMyTurn) return;
+    // Vibra il telefono di chi gioca, non quello dell'host che esegue la mossa
+    if (action === "ROLL_DICE" || action === "SELECT_CATEGORY") triggerHaptic();
+    if (isGuest) multiplayer.sendAction(action, payload);
+    else perform(action, payload);
+  };
+
+  // Mossa ricevuta dalla rete: vale solo se arriva dal giocatore di turno.
+  const handleRemoteAction = ({ action, payload, from }) => {
+    if (isHost && from === playerIds[player]) perform(action, payload);
+  };
+
+  // I controlli stanno nelle singole mosse, perché i dati possono arrivare
+  // dalla rete e un doppio tocco può ripetere la stessa mossa.
+  const perform = (action, payload) => {
+    switch (action) {
+      case "ROLL_DICE": return doRoll();
+      case "TOGGLE_HOLD": return doToggleHold(payload?.index);
+      case "SELECT_CATEGORY": return doSelectCategory(payload?.cat);
+      case "CLOSE_POPUP": return doClosePopup();
+      case "SELECT_TRAP": return doSelectTrap(payload?.trapKey);
+      case "PLACE_BET": return doPlaceBet(payload?.betKey);
+      case "APPLY_RULE": return doApplyRule(payload?.rule);
+      case "PICKER_DONE": return doPickerDone(payload?.picksLog);
+      default: return undefined;
     }
   };
 
-  const rollDice = (bypassTurnCheck = false) => {
-    if (!bypassTurnCheck && multiplayer && playerIds.length > 0) {
-      if (socketId !== playerIds[player]) {
-        console.warn('[GS] rollDice BLOCKED: not your turn');
-        return;
-      }
-    }
+  const isWaitingForChoice = !!popup || showPlayerPicker || showTrapModal || showRuleModal;
 
-    if (!bypassTurnCheck && multiplayer && !isHost) {
-      sendAction('ROLL_DICE');
-      return;
-    }
-    if (rollsLeft === 0 || rolling) return;
+  const doRoll = () => {
+    if (rollsLeft === 0 || rolling || isWaitingForChoice || isGameComplete(scores)) return;
+    if (betMode === "OBBLIGATORIA" && rollsLeft === 3 && !bet) return;
 
     setRolling(true);
-    triggerHaptic();
-    setTimeout(() => {
+    rollTimer.current = setTimeout(() => {
       const rolledCount = held.filter(h => !h).length;
 
       const newDice = dice.map((d, i) => (held[i] ? d : rollRandom()));
-      //const newDice = [5, 5, 5, 5, 5]; // TEST
 
       setDice(newDice);
 
 
-      // Animazione Yahtzee alla comparsa dei dadi
       const newCounts = getCounts(newDice);
-      if (hasOfAKind(newCounts, 5)) {
-        setShowYahtzeeAnim(true);
-        setTimeout(() => setShowYahtzeeAnim(false), 4000);
-      }
 
       let extraPopup = null;
-      let midTurnEventCount = 0;
       const midTurnDrinkers = {};
       const addMidDrinker = (name, count = 1) => { midTurnDrinkers[name] = (midTurnDrinkers[name] || 0) + count; };
       const newlyTriggered = [];
+      const pickers = [];
 
       if (activeRules.some(r => r.key === "minguccio") && rolledCount === 5 && !triggeredRulesThisTurn.includes("minguccio")) {
         if (hasOfAKind(newCounts, 3)) {
           extraPopup = "Regola Minguccio: Hai lanciato 5 dadi insieme e hai fatto almeno Tris! BEVI! 🍺";
           addMidDrinker(players[player]);
-          midTurnEventCount++;
           newlyTriggered.push("minguccio");
         }
       }
@@ -362,7 +397,7 @@ export function useGameState(multiplayer = null) {
         if (hasConsecutive) {
           const simoMsg = "Regola Simo: Ti è uscito un \"Tris\" (tre numeri consecutivi)! Scegli chi beve! 🍺";
           extraPopup = extraPopup ? `${extraPopup}\n\n${simoMsg}` : simoMsg;
-          midTurnEventCount++;
+          pickers.push({ sips: 1, label: "🎲 Regola Simo – Scegli chi beve" });
           newlyTriggered.push("simo_rule");
         }
       }
@@ -373,7 +408,6 @@ export function useGameState(multiplayer = null) {
           if (extraPopup) extraPopup += `\n\nRegola Mirsi: La somma al 3° lancio è > 22 (${sum})! BEVI! 🍺`;
           else extraPopup = `Regola Mirsi: La somma al 3° lancio è > 22 (${sum})! BEVI! 🍺`;
           addMidDrinker(players[player]);
-          midTurnEventCount++;
           newlyTriggered.push("mirsi");
         }
       }
@@ -386,7 +420,6 @@ export function useGameState(multiplayer = null) {
           if (extraPopup) extraPopup += `\n\nRegola Pari o Dispari: I dadi sono tutti ${typeStr}! BEVI! 🍺`;
           else extraPopup = `Regola Pari o Dispari: I dadi sono tutti ${typeStr}! BEVI! 🍺`;
           addMidDrinker(players[player]);
-          midTurnEventCount++;
           newlyTriggered.push("parity_rule");
         }
       }
@@ -397,26 +430,22 @@ export function useGameState(multiplayer = null) {
           const sevenMsg = `😈 Sette Diavoli: La somma dei dadi è ${diceSum} (multiplo di 7)! BEVONO TUTTI! 🍺`;
           extraPopup = extraPopup ? `${extraPopup}\n\n${sevenMsg}` : sevenMsg;
           players.forEach(name => addMidDrinker(name));
-          midTurnEventCount++;
           newlyTriggered.push("seven_devils");
         }
       }
-        if (activeRules.some(r => r.key === "nico_rule") && !nicoPenaltyApplied && rolledCount >= 4 && rollsLeft < 3 && !triggeredRulesThisTurn.includes("nico_rule")) {
+        if (activeRules.some(r => r.key === "nico_rule") && rolledCount >= 4 && rollsLeft < 3 && !triggeredRulesThisTurn.includes("nico_rule")) {
           const nicoMsg = "⚡ Regola Nico: Hai rilanciato 4 o più dadi – BEVI! 🍺";
           extraPopup = extraPopup ? `${extraPopup}\n\n${nicoMsg}` : nicoMsg;
           addMidDrinker(players[player]);
-          midTurnEventCount++;
-          setNicoPenaltyApplied(true);
           newlyTriggered.push("nico_rule");
         }
 
       if (extraPopup) {
         setPopup(extraPopup);
         setPopupDrinkers(Object.keys(midTurnDrinkers).length > 0 ? midTurnDrinkers : null);
-        setMidTurnPopupSafe(true);
-        if (newlyTriggered.length > 0) {
-          setTriggeredRulesThisTurn(prev => [...prev, ...newlyTriggered]);
-        }
+        setPending({ ...NOTHING_PENDING, midTurn: true, pickers });
+        setTriggeredRulesThisTurn(prev => [...prev, ...newlyTriggered]);
+        addDrinks(midTurnDrinkers);
       }
 
       setRollsLeft((r) => r - 1);
@@ -424,39 +453,23 @@ export function useGameState(multiplayer = null) {
     }, 400);
   };
 
-  const toggleHold = (i, bypassTurnCheck = false) => {
-    // Protezione Turno Multiplayer
-    if (!bypassTurnCheck && multiplayer && playerIds.length > 0) {
-      if (socketId !== playerIds[player]) return; // Non è il tuo turno
-    }
+  const addDrinks = (sips) => setDrinkStats((prev) => {
+    const next = { ...prev };
+    Object.entries(sips).forEach(([name, count]) => { next[name] = (next[name] || 0) + count; });
+    return next;
+  });
 
-    if (!bypassTurnCheck && multiplayer && !isHost) {
-      sendAction('TOGGLE_HOLD', { index: i });
-      return;
-    }
-    if (rollsLeft === 3) return;
-
+  const doToggleHold = (i) => {
+    if (rollsLeft === 3 || rolling || !(i in NONE_HELD)) return;
     setHeld((prev) => prev.map((h, idx) => (idx === i ? !h : h)));
   };
 
-  const selectCategory = (cat, bypassTurnCheck = false) => {
-    // Protezione Turno Multiplayer
-    if (!bypassTurnCheck && multiplayer && playerIds.length > 0) {
-      if (socketId !== playerIds[player]) return; // Non è il tuo turno
-    }
-
-    if (!bypassTurnCheck && multiplayer && !isHost) {
-      sendAction('SELECT_CATEGORY', { cat });
-      return;
-    }
-    if (rollsLeft === 3) return;
-    if (rolling) return;
-    if (showTrapModal || showRuleModal || showBetModal) return;
-
+  const doSelectCategory = (cat) => {
+    if (rollsLeft === 3 || rolling || isWaitingForChoice) return;
+    if (!CATEGORIES.some((c) => c.key === cat)) return;
     if (!scores[player] || scores[player][cat] !== undefined) return;
 
     const value = calculateScore(dice, cat);
-    triggerHaptic();
     const counts = getCounts(dice);
     const isCurrentYahtzee = hasOfAKind(counts, 5);
 
@@ -464,9 +477,7 @@ export function useGameState(multiplayer = null) {
     const isExtraYahtzee = isCurrentYahtzee && cat !== "yahtzee" && scores[player]?.yahtzee !== undefined && scores[player].yahtzee > 0;
 
     let bonusAchieved = false;
-    let isYahtzeeTriggered = (cat === "yahtzee" && value === 50) || isExtraYahtzee;
-
-    // Animazione spostata al rollDice, qui la togliamo
+    const isYahtzeeTriggered = (cat === "yahtzee" && value === 50) || isExtraYahtzee;
 
     const newScores = scores.map((s, i) => {
       if (i === player) {
@@ -504,7 +515,7 @@ export function useGameState(multiplayer = null) {
       setDrinkStats(prev => ({ ...prev, [name]: (prev[name] || 0) + count }));
     };
 
-    let popupParts = [];
+    const popupParts = [];
     const pickerEvents = []; // eventi "scegli chi beve" → apriranno il PlayerPickerModal
 
     // Regola Copycat: stessa categoria dell'ultimo giocatore
@@ -651,266 +662,183 @@ export function useGameState(multiplayer = null) {
 
     const triggeredTrapSet = (trapMode !== "NO" && cat === "fourKind" && value >= 18);
 
+    // A partita finita non servono più né trappole né regole nuove
+    const isLastMove = isGameComplete(newScores);
+    const next = {
+      midTurn: false,
+      pickers: pickerEvents,
+      trap: triggeredTrapSet && !isLastMove,
+      yahtzee: isYahtzeeTriggered && !isLastMove,
+    };
+
+    setShowBetModal(false);
     if (popupParts.length > 0) {
       setPopup(popupParts.join("\n\n"));
       setPopupDrinkers(Object.keys(drinkers).length > 0 ? drinkers : null);
-      setPendingTrapSafe(triggeredTrapSet);
-      setPendingYahtzeeSafe(isYahtzeeTriggered);
-      setPopupPickerEventsSafe(pickerEvents);
+      setPending(next);
     } else {
-      setBet(null);
-      if (triggeredTrapSet) {
-        setShowTrapModal(true);
-      } else if (isYahtzeeTriggered) {
-        setShowRuleModal(true);
-      } else {
-        nextTurn();
-      }
+      proceed(next, newScores);
     }
   };
 
-  const handleClosePopup = () => {
-    if (multiplayer && !isHost) {
-      sendAction('CLOSE_POPUP');
-      return;
-    }
+  const doClosePopup = () => {
+    if (!popup) return;
     setPopup(null);
     setPopupDrinkers(null);
-
-    // Usiamo i ref per leggere sempre lo stato ATTUALE (evita stale closure in multiplayer)
-    // Critico: quando l'host processa CLOSE_POPUP di un guest via gameStateRef,
-    // le variabili di stato chiuse nel closure potrebbero essere stale.
-    const isMidTurn = midTurnPopupRef.current;
-    const hasPendingTrap = pendingTrapRef.current;
-    const hasPendingYahtzee = pendingYahtzeeRef.current;
-
-    const hasPickerEvents = popupPickerEventsRef.current.length > 0;
-
-    if (isMidTurn) {
-      setMidTurnPopupSafe(false);
-      return;
-    }
-
-    // Fine turno effettivo: azzeriamo la scommessa
-    setBet(null);
-
-    if (hasPickerEvents) {
-      // Memorizza il pending state e mostra il picker prima di avanzare il turno
-      pendingAfterPickerRef.current = { trap: hasPendingTrap, yahtzee: hasPendingYahtzee };
-      setPendingTrapSafe(false);
-      setPendingYahtzeeSafe(false);
-      setShowPlayerPicker(true);
-    } else if (hasPendingTrap) {
-      setShowTrapModal(true);
-      setPendingTrapSafe(false);
-    } else if (hasPendingYahtzee) {
-      setShowRuleModal(true);
-      setPendingYahtzeeSafe(false);
-    } else {
-      nextTurn();
-    }
+    if (pending.pickers.length > 0) setShowPlayerPicker(true);
+    else proceed(pending);
   };
 
-  const handlePickerDone = (picksLog = [], bypass = false) => {
-    if (!bypass && multiplayer && !isHost) {
-      sendAction('PICKER_DONE', { picksLog });
-      return;
-    }
-    
-    if (picksLog && picksLog.length > 0) {
-      setDrinkStats(prev => {
-        const next = { ...prev };
-        picksLog.forEach(name => {
-          next[name] = (next[name] || 0) + 1;
-        });
-        return next;
-      });
-    }
+  const doPickerDone = (picksLog) => {
+    if (!showPlayerPicker || !Array.isArray(picksLog)) return;
+    const expected = pending.pickers.reduce((sum, p) => sum + p.sips, 0);
+    if (picksLog.length !== expected || !picksLog.every((name) => players.includes(name))) return;
 
+    picksLog.forEach((name) => addDrinks({ [name]: 1 }));
     setShowPlayerPicker(false);
-    setPopupPickerEventsSafe([]);
-    const { trap, yahtzee } = pendingAfterPickerRef.current;
-    pendingAfterPickerRef.current = { trap: false, yahtzee: false };
-    if (trap) {
+    proceed({ ...pending, pickers: [] });
+  };
+
+  // Passa a ciò che resta in sospeso, altrimenti al turno successivo.
+  // Punteggi e regole si passano quando sono appena cambiati in questa mossa.
+  const proceed = (todo, currentScores = scores, currentRules = activeRules) => {
+    if (todo.midTurn) {
+      setPending(NOTHING_PENDING);
+    } else if (todo.trap) {
+      setPending({ ...todo, trap: false });
       setShowTrapModal(true);
-    } else if (yahtzee) {
+    } else if (todo.yahtzee) {
+      setPending({ ...todo, yahtzee: false });
       setShowRuleModal(true);
     } else {
-      nextTurn();
+      nextTurn(currentScores, currentRules);
     }
   };
 
-  const nextTurn = () => {
+  const nextTurn = (currentScores, currentRules) => {
+    resetTurn();
+    if (isGameComplete(currentScores)) return;
+
     const nextP = (player + 1) % players.length;
-    const completedRound = nextP === 0;
-    const nextRound = completedRound ? roundCount + 1 : roundCount;
-
     setPlayer(nextP);
-    if (completedRound) setRoundCount(nextRound);
-    setDice([1, 1, 1, 1, 1]);
-    setHeld([false, false, false, false, false]);
-    setRollsLeft(3);
-    setNicoPenaltyApplied(false);
-    setTriggeredRulesThisTurn([]);
-    // Assicura che i modal non rimangano aperti tra un turno e l'altro
-    // (showBetModal aperto causa il blocco silenzioso di selectCategory)
-    setShowBetModal(false);
+    if (nextP !== 0) return;
+
+    const nextRound = roundCount + 1;
+    setRoundCount(nextRound);
+    if (rulesMode.startsWith("CAOS")) {
+      const interval = parseInt(rulesMode.split("_")[1]) || 4;
+      if (nextRound % interval === 0) triggerChaosRule(currentRules);
+    }
+  };
+
+  const doSelectTrap = (trapKey) => {
+    if (!showTrapModal) return;
+    if (CATEGORIES.some((c) => c.key === trapKey)) setTraps(prev => [...prev, trapKey]);
     setShowTrapModal(false);
-    setShowRuleModal(false);
-    setShowPlayerPicker(false);
-    setPopupPickerEventsSafe([]);
-    pendingAfterPickerRef.current = { trap: false, yahtzee: false };
-
-    // Caos: attiva una regola casuale in base all'intervallo scelto
-    if (completedRound && rulesMode.startsWith("CAOS")) {
-      const interval = parseInt(rulesMode.split("_")[1]) || 4; // fallback
-      if (nextRound > 0 && nextRound % interval === 0) {
-        triggerChaosRule();
-      }
-    }
+    proceed(pending);
   };
 
-  // --- AZIONI MODAL MULTIPLAYER ---
-  // Queste funzioni sostituiscono le chiamate dirette ai setter nei modal,
-  // garantendo che il guest invii l'azione all'host invece di agire in locale.
-
-  const selectTrap = (trapKey, bypass = false) => {
-    if (!bypass && multiplayer && !isHost) {
-      sendAction('SELECT_TRAP', { trapKey: trapKey ?? null });
-      return;
-    }
-    if (trapKey) setTraps(prev => [...prev, trapKey]);
-    setShowTrapModal(false);
-    nextTurn();
-  };
-
-  const placeBet = (betKey, bypass = false) => {
-    if (!bypass && multiplayer && !isHost) {
-      sendAction('PLACE_BET', { betKey: betKey ?? null });
-      return;
-    }
-    setBet(betKey ?? null);
+  const doPlaceBet = (betKey) => {
     setShowBetModal(false);
+    if (betMode === "NO" || rollsLeft !== 3 || rolling || !scores[player]) return;
+    const isOpen = CATEGORIES.some((c) => c.key === betKey) && scores[player][betKey] === undefined;
+    setBet(isOpen ? betKey : null);
   };
 
-  const applyRule = (rule, bypass = false) => {
-    if (!bypass && multiplayer && !isHost) {
-      sendAction('APPLY_RULE', { rule: rule ?? null });
-      return;
-    }
-    if (rule) setActiveRules(prev => [...prev, rule]);
+  const doApplyRule = (rule) => {
+    if (!showRuleModal) return;
+    const resolved = resolveRule(rule);
+    const isDuplicate = resolved?.type === "special" && activeRules.some((r) => r.key === resolved.key);
+    const rules = resolved && !isDuplicate ? [...activeRules, resolved] : activeRules;
+    setActiveRules(rules);
     setShowRuleModal(false);
-    nextTurn();
+    proceed(pending, scores, rules);
   };
 
-  const isGameOver = () =>
-    scores.length > 0 && scores.every((s) => {
-      const keys = Object.keys(s).filter(k => k !== 'bonus');
-      return keys.length === CATEGORIES.length;
-    });
+  // Vero solo quando anche l'ultimo popup e l'ultima bevuta sono stati gestiti
+  const isGameOver = () => isGameComplete(scores) && !isWaitingForChoice;
 
   const getWinner = () => {
     const max = Math.max(...players.map((_, i) => totalScore(i)));
     return players.filter((_, i) => totalScore(i) === max).join(", ");
   };
 
-  const removePlayer = (idx) => {
-    // Gestione Multiplayer Kick
-    if (multiplayer && isHost) {
-      const targetSocketId = playerIds[idx]; // Usa l'ID salvato nello stato gioco
-      if (targetSocketId && targetSocketId !== socketId) {
-        multiplayer.kickPlayer(targetSocketId);
-      }
-    }
+  // Torna alle impostazioni; online la stanza resta aperta per la rivincita.
+  const returnToSetup = () => {
+    resetTurn();
+    setSetup(true);
+    setPlayers([]);
+    setPlayerIds([]);
+    setScores([]);
+    setPlayer(0);
+    setRoundCount(0);
+    setTraps([]);
+    setActiveRules([]);
+    setLastPlayedCategory(null);
+    setDrinkStats({});
+    setShowManagementModal(false);
+    if (!multiplayer) clear("yahtzee");
+  };
 
-    if (players.length < 2) {
-      resetGame();
+  const dropPlayer = (idx) => {
+    if (players.length <= 2) {
+      returnToSetup();
       return;
     }
-
-    const newPlayers = players.filter((_, i) => i !== idx);
-    const newScores = scores.filter((_, i) => i !== idx);
-    const newIds = playerIds.filter((_, i) => i !== idx);
-
-    let nextPlayer = player;
-
-    // Se il giocatore rimosso viene prima di quello attuale, scala l'indice
-    if (idx < player) {
-      nextPlayer = player - 1;
-    }
-    // Se era il turno di chi è stato rimosso, nextPlayer rimane lo stesso (che ora punta al prossimo)
-    // ma dobbiamo assicurarci che non vada fuori range
-    if (nextPlayer >= newPlayers.length) {
-      nextPlayer = 0;
-    }
-
-    setPlayers(newPlayers);
-    setScores(newScores);
-    setPlayerIds(newIds);
-    setPlayer(nextPlayer);
-
-    // Reset turn state
-    setDice([1, 1, 1, 1, 1]);
-    setHeld([false, false, false, false, false]);
-    setRollsLeft(3);
-    setBet(null);
-    setTriggeredRulesThisTurn([]);
-  };
-
-  const restartGame = () => {
-    setScores(players.map(() => ({})));
-    setPlayer(0);
-    setDice([1, 1, 1, 1, 1]);
-    setHeld([false, false, false, false, false]);
-    setRollsLeft(3);
-    setTraps([]);
-    setActiveRules([]);
-    setPopup(null);
-    setBet(null);
-    setRoundCount(0);
-    setTriggeredRulesThisTurn([]);
-    setLastPlayedCategory(null);
-    if (rulesMode.startsWith("CAOS")) {
-      triggerChaosRule([]);
+    const remaining = players.length - 1;
+    const without = (list) => list.filter((_, i) => i !== idx);
+    setPlayers(without(players));
+    setScores(without(scores));
+    setPlayerIds(without(playerIds));
+    if (idx < player) setPlayer(player - 1);
+    if (idx === player) {
+      // Era il suo turno: tocca a chi lo seguiva
+      resetTurn();
+      setPlayer(player % remaining);
     }
   };
 
-  const resetGame = () => {
-    // Gestione Multiplayer Close
-    if (multiplayer && isHost) {
-      multiplayer.closeRoom();
-    }
-    // Reset all game state to its initial defaults
-    setSetup(true);
-    setPlayerNames(["", "", "", ""]);
-    setPlayers([]);
-    setScores([]);
-    setActiveRules([]);
-    setTraps([]);
-    setRoundCount(0);
-    setPlayer(0);
-    setDice([1, 1, 1, 1, 1]);
-    setHeld([false, false, false, false, false]);
-    setRollsLeft(3);
-    setBet(null);
-    setPopup(null);
-    setTriggeredRulesThisTurn([]);
-    setLastPlayedCategory(null);
+  const removePlayer = (idx) => {
+    // Online è il server a togliere il giocatore: l'elenco aggiornato della
+    // stanza fa poi scattare l'effetto qui sotto.
+    if (multiplayer) multiplayer.kickPlayer(playerIds[idx]);
+    else dropPlayer(idx);
   };
+
+  // Identifica un lancio con cinque dadi uguali (null altrimenti): deriva dallo
+  // stato condiviso, così l'animazione parte su tutti i telefoni.
+  const yahtzeeRoll = !setup && !rolling && rollsLeft < 3 && hasOfAKind(getCounts(dice), 5)
+    ? `${roundCount}-${player}-${rollsLeft}`
+    : null;
+
+  // Giocatore di turno che ha perso la connessione, se c'è
+  const currentIsOffline = !setup && !!roomPlayers?.some((p) => p.id === playerIds[player] && !p.connected);
+
+  // Host: toglie dalla partita chi non è più nella stanza, uno alla volta
+  const goneIndex = isHost && !setup && roomPlayers
+    ? playerIds.findIndex((id) => !roomPlayers.some((p) => p.id === id))
+    : -1;
+  if (goneIndex !== -1) dropPlayer(goneIndex);
 
   return {
     setup, playerNames, setPlayerNames, players, betMode, setBetMode, trapMode, setTrapMode, rulesMode, setRulesMode, betWithTrap, setBetWithTrap,
-    dice, held, rollsLeft, player, scores, rolling, popup, popupDrinkers, bet, setBet, showBetModal, setShowBetModal,
-    traps, setTraps, showTrapModal, setShowTrapModal, showYahtzeeAnim, activeRules, setActiveRules, showRuleModal, setShowRuleModal,
-    showManagementModal, setShowManagementModal, isHost, socketId, playerIds, roundCount,
-    popupPickerEvents, showPlayerPicker, handlePickerDone, drinkStats,
-    multiplayerPlayers: multiplayer?.players || [],
+    dice, held, rollsLeft, player, scores, rolling, popup, popupDrinkers, bet, showBetModal, setShowBetModal,
+    traps, showTrapModal, yahtzeeRoll, activeRules, showRuleModal,
+    showManagementModal, setShowManagementModal, isHost, myId, playerIds, roundCount,
+    popupPickerEvents: pending.pickers, showPlayerPicker, drinkStats,
+    roomPlayers: roomPlayers ?? [],
     isMultiplayer: !!multiplayer,
-    isMyTurn: multiplayer
-      ? (playerIds.length > 0 ? socketId === playerIds[player] : false)
-      : true,
-    getUpperScore, totalScore, startGame, rollDice, toggleHold, selectCategory, handleClosePopup, nextTurn,
-    selectTrap, placeBet, applyRule,
-    isGameOver, getWinner, resetGame, removePlayer, restartGame
+    isMyTurn,
+    currentIsOffline,
+    getUpperScore, totalScore, startGame, restartGame, returnToSetup, removePlayer, handleRemoteAction,
+    rollDice: () => play("ROLL_DICE"),
+    toggleHold: (index) => play("TOGGLE_HOLD", { index }),
+    selectCategory: (cat) => play("SELECT_CATEGORY", { cat }),
+    handleClosePopup: () => play("CLOSE_POPUP"),
+    selectTrap: (trapKey) => play("SELECT_TRAP", { trapKey }),
+    placeBet: (betKey) => { setShowBetModal(false); play("PLACE_BET", { betKey }); },
+    applyRule: (rule) => play("APPLY_RULE", { rule }),
+    handlePickerDone: (picksLog) => play("PICKER_DONE", { picksLog }),
+    isGameOver, getWinner,
   };
 }

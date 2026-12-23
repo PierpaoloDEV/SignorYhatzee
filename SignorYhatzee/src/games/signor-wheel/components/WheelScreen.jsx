@@ -1,113 +1,90 @@
-import EventModal from './EventModal';
-import RulesModal from './RulesModal';
-import { useRef } from 'react';
+import { memo, useRef, useState } from 'react';
+import EventModal from '../../../components/EventModal';
+import GameHeader from '../../../components/GameHeader';
+import TurnBanner from '../../../components/TurnBanner';
+import RulesInfo from './RulesInfo';
+
+const SWIPE_PX = 30;
+
+const Strip = memo(function Strip({ items }) {
+  return items.map((card, i) => (
+    <div key={i} className="wheel-card" style={{ '--card-color': card.color }}>
+      <span className="wheel-card-icon">{card.icon}</span>
+      <span className="wheel-card-label">{card.label}</span>
+    </div>
+  ));
+});
+
+function ResultModal({ result, onClose }) {
+  const [rule, setRule] = useState('');
+  const isRule = result.type === 'customRule';
+  const customRule = rule.trim();
+
+  return (
+    <EventModal
+      icon={result.icon}
+      title={result.label}
+      text={result.text}
+      color={result.color}
+      closeLabel={isRule ? (customRule ? 'Salva e continua' : 'Salta') : 'Continua'}
+      onClose={() => onClose(customRule ? { customRule } : null)}
+    >
+      {isRule && (
+        <textarea
+          className="text-input"
+          rows={3}
+          value={rule}
+          onChange={(e) => setRule(e.target.value)}
+          placeholder="Scrivi qui la tua nuova regola..."
+          autoFocus
+        />
+      )}
+    </EventModal>
+  );
+}
 
 export default function WheelScreen({ state, onExit }) {
   const {
-    players, currentPlayerIndex, spinning, rotation,
-    activeResult, eventModalOpen, stripItems, 
-    snakeEyesPlayerIndex, thumbKingPlayerIndex, 
-    spinWheel, closeEventModal
+    players, currentPlayerIndex, spinning, rotation, activeResult, eventModalOpen, stripItems,
+    spinWheel, closeEventModal, resetGame,
   } = state;
+  const { name, color } = players[currentPlayerIndex];
+  const swipeStart = useRef(null);
 
-  const currentPlayer = players[currentPlayerIndex];
-  const touchStartRef = useRef(null);
-
-  const handleTouchStart = (e) => {
-    touchStartRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+  const handlePointerUp = (e) => {
+    if (swipeStart.current !== null && Math.abs(e.clientX - swipeStart.current) > SWIPE_PX) spinWheel();
+    swipeStart.current = null;
   };
-
-  const handleTouchEnd = (e) => {
-    if (!touchStartRef.current) return;
-    const deltaX = e.changedTouches[0].clientX - touchStartRef.current.x;
-    const deltaY = e.changedTouches[0].clientY - touchStartRef.current.y;
-    touchStartRef.current = null;
-    if (Math.abs(deltaX) > 30 || Math.abs(deltaY) > 30) {
-      spinWheel();
-    }
-  };
-
-  const handleMouseDown = (e) => {
-    touchStartRef.current = { x: e.clientX, y: e.clientY };
-  };
-
-  const handleMouseUp = (e) => {
-    if (!touchStartRef.current) return;
-    const deltaX = e.clientX - touchStartRef.current.x;
-    const deltaY = e.clientY - touchStartRef.current.y;
-    touchStartRef.current = null;
-    if (Math.abs(deltaX) > 30 || Math.abs(deltaY) > 30) {
-      spinWheel();
-    }
-  };
-
-
 
   return (
-    <div className="drago-board-shell wheel-board-shell">
-      <button className="back-btn" onClick={onExit}>← Altri giochi</button>
-      <h1 className="drago-title">🎡 Signor Wheel</h1>
+    <div className="app app--wide">
+      <GameHeader game="wheel" onBack={onExit} onNewGame={resetGame}>
+        <RulesInfo state={state} />
+      </GameHeader>
 
-      {currentPlayer && (
-        <div className="drago-turn-banner glass-panel" style={{ borderColor: currentPlayer.color }}>
-          <span className="drago-turn-dot" style={{ background: currentPlayer.color }} />
-          Turno di <strong>{currentPlayer.name}</strong>
-        </div>
-      )}
+      <main className="app-main">
+        <TurnBanner name={name} color={color} />
 
-      <RulesModal state={state} />
-
-      <div 
-        className="cs-slider-container glass-panel"
-        onTouchStart={handleTouchStart}
-        onTouchEnd={handleTouchEnd}
-        onMouseDown={handleMouseDown}
-        onMouseUp={handleMouseUp}
-      >
-        <div className="cs-slider-pointer"></div>
-        
-        <div 
-          className="cs-slider-strip-wrapper"
-          style={{ 
-            position: 'absolute',
-            left: '50%',
-            top: 0,
-            bottom: 0,
-            transform: `translateX(-${rotation}px)`,
-            transition: spinning ? 'transform 4s cubic-bezier(0.1, 0.7, 0.1, 1)' : 'none'
-          }}
+        <div
+          className="wheel-window"
+          onPointerDown={(e) => { swipeStart.current = e.clientX; }}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={() => { swipeStart.current = null; }}
         >
-          <div className="cs-slider-strip">
-            {stripItems.map((opt, i) => (
-              <div 
-                key={i} 
-                className="cs-card"
-                style={{
-                  borderColor: opt.color,
-                  boxShadow: `0 4px 15px ${opt.color}40`,
-                  background: `linear-gradient(135deg, rgba(255,255,255,0.05), ${opt.color}30)`
-                }}
-              >
-                <span className="cs-card-icon">{opt.icon}</span>
-                <span className="cs-card-label" style={{ color: opt.color }}>{opt.label}</span>
-              </div>
-            ))}
+          <div
+            className={`wheel-strip ${spinning ? 'wheel-strip--spinning' : ''}`}
+            style={{ transform: `translateX(-${rotation}px)` }}
+          >
+            <Strip items={stripItems} />
           </div>
         </div>
-      </div>
 
-      <div style={{ textAlign: 'center', marginTop: '20px' }}>
-        <button 
-          className="btn btn-primary" 
-          onClick={spinWheel} 
-          disabled={eventModalOpen || spinning}
-          style={{ fontSize: '1.2rem', padding: '15px 40px' }}
-        >
-          {spinning ? 'Apertura in corso...' : 'Apri Cassa'}
+        <button className="btn btn-primary" onClick={spinWheel} disabled={eventModalOpen || spinning}>
+          {spinning ? '⏳ Gira...' : '🎡 Gira la ruota'}
         </button>
-      </div>
+      </main>
 
-      {eventModalOpen && activeResult && <EventModal result={activeResult} onClose={closeEventModal} />}
+      {eventModalOpen && activeResult && <ResultModal result={activeResult} onClose={closeEventModal} />}
     </div>
   );
 }

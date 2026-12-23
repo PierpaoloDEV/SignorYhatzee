@@ -4,11 +4,8 @@ export const BOARD_COLS = 10; // BOARD_ROWS * BOARD_COLS deve restare uguale a B
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 10;
 
-export const GAME_TITLE = 'Il Drago Alcolico';
 export const BASE_RULE = "Chi non rispetta una sfida o non vuole/può bere la quantità indicata, deve subire una penitenza decisa dal gruppo.";
 
-// Stesse facce/stile del dado di Signor Yahtzee.
-export const DICE_FACES = ["", "⚀", "⚁", "⚂", "⚃", "⚄", "⚅"];
 export const ROLL_ANIM_MS = 400;
 // Tempo in cui resta visibile il risultato del dado prima che si apra
 // il modale informativo della casella su cui si è atterrati.

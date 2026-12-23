@@ -1,12 +1,7 @@
-import { useRef, useState, useCallback, useEffect } from "react";
+import { useRef, useState } from "react";
+import { GAMES } from "../games/catalog";
+import { load } from "../utils/storage";
 import "./HomeCarousel.css";
-
-const GAMES = [
-  { id: "yahtzee", emoji: "🎲", name: "Signor Yahtzee", tagline: "Il classico gioco dei dadi (ma con l'alcol)" },
-  { id: "drago", emoji: "🐉", name: "Signor Drago", tagline: "Il gioco dell'oca (ma con l'alcol)" },
-  { id: "ludo", emoji: "♟️", name: "Signor Ludo", tagline: "Il gioco da tavolo per 4 giocatori (ma con l'alcol)" },
-  { id: "wheel", emoji: "🎡", name: "Signor Wheel", tagline: "La ruota della fortuna (ma con l'alcol)" },
-];
 
 const N = GAMES.length;
 
@@ -21,29 +16,22 @@ function getOffset(i, active, direction) {
 }
 
 export default function HomeCarousel({ onSelectGame }) {
-  const [index, setIndex] = useState(0);
+  // prevOffsets: posizioni prima dell'ultimo cambio, per riconoscere le carte
+  // che "saltano" da un lato all'altro e non vanno animate
+  const [{ index, direction, prevOffsets }, setNav] = useState({ index: 0, direction: 1, prevOffsets: null });
+  const [savedGames] = useState(() => new Set(GAMES.filter((g) => load(g.id) || load(`${g.id}-room`)).map((g) => g.id)));
   const [dragDelta, setDragDelta] = useState(0);
   const [dragging, setDragging] = useState(false);
-  const [direction, setDirection] = useState(1);
   const touchStartX = useRef(0);
   const containerRef = useRef(null);
-  // Track previous offsets to detect cards that "jumped" position
-  const prevOffsetsRef = useRef(null);
 
-  const goTo = useCallback((i) => {
-    const next = ((i % N) + N) % N;
-    setDirection(i >= index ? 1 : -1);
-    setIndex(next);
-  }, [index]);
-
-  const prev = () => {
-    setDirection(-1);
-    setIndex((index - 1 + N) % N);
-  };
-  const next = () => {
-    setDirection(1);
-    setIndex((index + 1) % N);
-  };
+  const goTo = (i, dir) => setNav((nav) => ({
+    index: (i + N) % N,
+    direction: dir,
+    prevOffsets: GAMES.map((_, g) => getOffset(g, nav.index, nav.direction)),
+  }));
+  const prev = () => goTo(index - 1, -1);
+  const next = () => goTo(index + 1, 1);
 
   const handleTouchStart = (e) => {
     touchStartX.current = e.touches[0].clientX;
@@ -71,7 +59,6 @@ export default function HomeCarousel({ onSelectGame }) {
   // Build card elements
   const cards = GAMES.map((game, i) => {
     const offset = offsets[i];
-    const prevOffset = prevOffsetsRef.current ? prevOffsetsRef.current[i] : offset;
     const absOffset = Math.abs(offset);
     const isFront = absOffset === 0;
     const isNeighbor = absOffset === 1;
@@ -79,7 +66,7 @@ export default function HomeCarousel({ onSelectGame }) {
 
     // A card "jumped" if its offset changed by more than 1 step,
     // or if we have no previous data (first render)
-    const jumped = prevOffsetsRef.current === null || Math.abs(offset - prevOffset) > 1;
+    const jumped = prevOffsets === null || Math.abs(offset - prevOffsets[i]) > 1;
 
     const translateX = offset * 240 + dragOffsetPx;
     const scale = isFront ? 1 : 0.82;
@@ -88,8 +75,6 @@ export default function HomeCarousel({ onSelectGame }) {
 
     // Disable transition if dragging, card jumped, or card is hidden
     const shouldAnimate = !dragging && !jumped && isVisible;
-
-    const [mainText, subText] = game.tagline.split(' (');
 
     return (
       <div
@@ -104,38 +89,25 @@ export default function HomeCarousel({ onSelectGame }) {
           visibility: isVisible ? "visible" : "hidden",
         }}
       >
-        <div className={`game-card ${isFront ? "glass-panel" : "game-card--ghost"}`}>
+        <div className="game-card" data-game={game.id}>
           <div className="game-card-emoji">{game.emoji}</div>
           <h2 className="game-card-name">{game.name}</h2>
-          <p className="subtitle" style={{ margin: 0 }}>
-            {mainText}
-            {subText && (
-              <span style={{ display: 'block', fontSize: '0.85em', opacity: 0.8, marginTop: '4px' }}>
-                ({subText}
-              </span>
-            )}
-          </p>
+          <p className="subtitle">{game.tagline}<br /><small>(ma con l'alcol)</small></p>
           <button
-            className="btn btn-primary"
-            style={{ width: "100%", marginTop: 'auto' }}
+            className="btn btn-primary btn-block"
+            tabIndex={isFront ? 0 : -1}
             onClick={() => onSelectGame(game.id)}
           >
-            Gioca
+            {savedGames.has(game.id) ? "Riprendi" : "Gioca"}
           </button>
         </div>
       </div>
     );
   });
 
-  // Save current offsets AFTER commit (not during render)
-  // so React Strict Mode double-render doesn't break the comparison
-  useEffect(() => {
-    prevOffsetsRef.current = offsets;
-  });
-
   return (
     <div className="app home-carousel-screen">
-      <h1 className="title">🎮 Scegli il gioco</h1>
+      <h1 className="title">🎮 <span className="title-text">Scegli il gioco</span></h1>
 
       <div
         className="carousel-3d-container"
@@ -153,10 +125,11 @@ export default function HomeCarousel({ onSelectGame }) {
 
       <div className="carousel-dots">
         {GAMES.map((game, i) => (
-          <span
+          <button
             key={game.id}
+            aria-label={game.name}
             className={`carousel-dot ${i === index ? "active" : ""}`}
-            onClick={() => goTo(i)}
+            onClick={() => goTo(i, i >= index ? 1 : -1)}
           />
         ))}
       </div>

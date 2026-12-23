@@ -1,3 +1,5 @@
+import { CATEGORIES, CUSTOM_PART_1, CUSTOM_PART_2, CUSTOM_PART_3, SPECIAL_RULES } from "../constants";
+
 export function rollRandom() {
   return Math.floor(Math.random() * 6) + 1;
 }
@@ -49,10 +51,36 @@ export function calculateScore(dice, category) {
   }
 }
 
-export function cycleOption(val, opts, dir) {
-  const i = opts.findIndex(o => o.v === val);
-  let n = i + dir;
-  if (n < 0) n = opts.length - 1;
-  if (n >= opts.length) n = 0;
-  return opts[n].v;
+// Testo di una regola attiva; "più/meno punti" indica anche chi è in quel momento.
+export function describeRule(rule, players, totalScore) {
+  if (rule.type === "special") return rule.desc;
+  const extreme = /più punti/i.test(rule.part1) ? Math.max : /meno punti/i.test(rule.part1) ? Math.min : null;
+  if (!extreme) return rule.label;
+  const totals = players.map((_, i) => totalScore(i));
+  const target = extreme(...totals);
+  const names = players.filter((_, i) => totals[i] === target).join(", ");
+  return rule.label.replace(/(più|meno) punti/i, `$& (${names})`);
+}
+
+// Il bonus e il contatore degli Yahtzee extra (_yahtzeeCount) non sono caselle.
+export function isScorecardComplete(scorecard) {
+  return CATEGORIES.every((c) => scorecard[c.key] !== undefined);
+}
+
+export const isGameComplete = (scores) => scores.length > 0 && scores.every(isScorecardComplete);
+
+// Una regola può arrivare dalla rete: la ricostruisce a partire dalle opzioni
+// note, oppure restituisce null se non è valida.
+export function resolveRule(rule) {
+  if (rule?.type === "special") {
+    const special = SPECIAL_RULES.find((r) => r.key === rule.key);
+    return special ? { type: "special", ...special } : null;
+  }
+  if (rule?.type === "custom") {
+    const { part1, part2, part3 } = rule;
+    const category = CUSTOM_PART_3.find((c) => c.key === part3);
+    if (!CUSTOM_PART_1.includes(part1) || !CUSTOM_PART_2.includes(part2) || !category) return null;
+    return { type: "custom", part1, part2, part3, label: `${part1} ${part2} ${category.label}` };
+  }
+  return null;
 }
