@@ -22,6 +22,23 @@ npm run dev
 
 L'indirizzo del server si imposta con `VITE_BACKEND_URL` (vedi `.env.example`).
 
+## App Android
+
+Servono JDK 21 o successivo e l'SDK Android 36 (`JAVA_HOME` e `ANDROID_HOME`).
+La cartella `android/` non è nel repo: la crea il secondo comando, solo la prima volta.
+
+```
+npm run build
+npx cap add android
+npx capacitor-assets generate --android
+npx cap sync android
+cd android
+./gradlew assembleDebug
+```
+
+Il file da installare è `android/app/build/outputs/apk/debug/app-debug.apk`.
+Per l'online, `VITE_BACKEND_URL` va impostato prima di `npm run build`.
+
 ## Controlli
 
 - `npm test`: regole dei giochi e stato della partita

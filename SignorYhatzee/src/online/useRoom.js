@@ -35,6 +35,12 @@ export function useRoom() {
 
   useEffect(() => {
     const enterRoom = (room) => {
+      // Un server vecchio risponde solo col codice: senza il resto non si può giocare
+      if (!room.token || !room.channels) {
+        socket.disconnect();
+        forget('Il server online va aggiornato: per ora si gioca su un telefono solo.');
+        return;
+      }
       saveSession({ code: room.code, token: room.token });
       setCode(room.code);
       setPlayerId(room.playerId);
