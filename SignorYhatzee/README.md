@@ -57,3 +57,7 @@ usando il token salvato sul telefono, e intanto gioca l'host al posto suo. Se ca
 
 App e server vanno pubblicati insieme: le versioni precedenti non sono compatibili.
 Variabili del server: `PORT` e `CORS_ORIGIN` (predefinito `*`).
+
+La stanza tiene anche la classifica della serata (`src/online/evening.js`): ogni gioco
+dice sorsi e posizioni con `result`, l'host li somma e li passa a tutti nel canale
+`evening`. Serve un server aggiornato, altrimenti la vede solo l'host.

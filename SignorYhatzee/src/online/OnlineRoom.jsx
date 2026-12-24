@@ -7,6 +7,8 @@ import { GAMES, getGame } from '../games/catalog';
 import { SCREENS } from '../games/screens';
 import { SoberContext, useSober, useSoberTheme } from '../utils/sober';
 import { OnlineContext } from './context';
+import { EveningAwards, EveningRanking } from './EveningScreens';
+import { NEW_EVENING, gamesDone, record, standings } from './evening';
 import { useRoom } from './useRoom';
 import './online.css';
 
@@ -132,8 +134,9 @@ function GamePicker({ room, onPick }) {
 }
 
 // Quando non c'è un gioco aperto. visible: false mentre si guarda Signor Quest
-function Home({ room, visible, onPick, onBack }) {
+function Home({ room, evening, visible, onPick, onAwards, onBack }) {
   useSoberTheme(room.sober && visible);
+  const count = gamesDone(evening);
   return (
     <div className="app">
       <Header title="La stanza" onBack={onBack} />
@@ -146,6 +149,15 @@ function Home({ room, visible, onPick, onBack }) {
         <GamePicker room={room} onPick={onPick} />
         <p className="hint">🎯 Signor Quest resta attivo mentre fate gli altri giochi</p>
       </div>
+      {standings(evening).length > 0 && (
+        <div className="panel">
+          <p className="option-label">🌙 La serata · {count} {count === 1 ? 'partita finita' : 'partite finite'}</p>
+          <EveningRanking evening={evening} />
+          {room.isHost && count > 0 && <button className="btn btn-gold btn-block" onClick={onAwards}>🏅 Fine serata: i premi!</button>}
+          {room.isHost && !room.sharesEvening && <p className="hint">La vedi solo tu: per mostrarla a tutti va aggiornato il server online</p>}
+          {room.channels.quest && <p className="hint">🎯 I punti di Signor Quest contano quando lo finite</p>}
+        </div>
+      )}
       {/* A gioco aperto non si cambia: le regole sono diverse */}
       {room.isHost && !room.channels.quest && <SoberToggle onChange={room.changeSober} />}
       {!room.isHost && room.sober && <p className="hint">🚱 Stanza astemia: si gioca senza alcol</p>}
@@ -153,8 +165,9 @@ function Home({ room, visible, onPick, onBack }) {
   );
 }
 
-function RoomMenu({ room, onCloseGame, onCloseQuest, onHome, onClose }) {
+function RoomMenu({ room, evening, onCloseGame, onCloseQuest, onHome, onClose }) {
   const [confirming, setConfirming] = useState(null); // { title, text, label, run }
+  const [ranking, setRanking] = useState(false);
   const { isHost, channels, members, me } = room;
   const game = channels.game && getGame(channels.game.game);
   const ask = (title, text, label, run) => setConfirming({ title, text, label, run });
@@ -184,6 +197,7 @@ function RoomMenu({ room, onCloseGame, onCloseQuest, onHome, onClose }) {
           {isHost && channels.quest && (
             <button className="btn btn-outline btn-block" onClick={() => ask('Chiudere Signor Quest?', 'Missioni e punti andranno persi per tutti.', 'Chiudi', () => { onCloseQuest(); onClose(); })}>🎯 Chiudi Signor Quest</button>
           )}
+          <button className="btn btn-outline btn-block" onClick={() => setRanking(true)}>🌙 Classifica della serata</button>
           <SoundToggle className="btn btn-outline btn-block" withLabel />
           <button className="btn btn-outline btn-block" onClick={onHome}>🏠 Home (il posto resta tuo)</button>
           <button className="btn btn-danger btn-block" onClick={() => ask('Uscire dalla stanza?', 'Gli altri continueranno senza di te.', 'Esci', room.leaveRoom)}>🚪 Esci dalla stanza</button>
@@ -192,6 +206,16 @@ function RoomMenu({ room, onCloseGame, onCloseQuest, onHome, onClose }) {
           )}
         </div>
       </Modal>
+      {ranking && (
+        <Modal
+          top
+          title="🌙 La serata"
+          onClose={() => setRanking(false)}
+          actions={<button className="btn btn-outline btn-block" onClick={() => setRanking(false)}>Chiudi</button>}
+        >
+          <EveningRanking evening={evening} />
+        </Modal>
+      )}
       {confirming && (
         <ConfirmModal
           title={confirming.title}
@@ -207,13 +231,17 @@ function RoomMenu({ room, onCloseGame, onCloseQuest, onHome, onClose }) {
 
 // Un gioco dentro la stanza: gli passa la rete attraverso OnlineContext
 function Channel({ room, name, visible, toRoom, onExit }) {
-  const { publish: publishTo, channels, actions } = room;
+  const { publish: publishTo, changeEvening, channels, actions } = room;
   const channel = channels[name];
   const { game } = channel;
   const lastSave = useRef(channel.save);
   const publish = useCallback(
     (data) => publishTo(name, { game, save: lastSave.current, ...data }),
     [publishTo, name, game],
+  );
+  const report = useCallback(
+    (result) => changeEvening((evening) => record(evening ?? NEW_EVENING, game, result)),
+    [changeEvening, game],
   );
   const Screen = SCREENS[game];
   const net = {
@@ -225,6 +253,7 @@ function Channel({ room, name, visible, toRoom, onExit }) {
     visible,
     toRoom,
     publish,
+    report,
     keepSave: (data) => { lastSave.current = data; },
     nextAction: actions.find((a) => a.channel === name && a.game === game) ?? null,
     consume: room.consumeAction,
@@ -245,13 +274,17 @@ function Channel({ room, name, visible, toRoom, onExit }) {
 
 function Room({ room, onExit }) {
   const { game, quest } = room.channels;
+  const evening = room.evening ?? NEW_EVENING;
+  const { awards } = evening;
+  const patchEvening = (patch) => room.changeEvening((e) => ({ ...(e ?? NEW_EVENING), ...patch }));
   const [tab, setTab] = useState(game ? 'game' : 'quest');
   const [menu, setMenu] = useState(false);
   // Un gioco appena aperto passa davanti da solo, su tutti i telefoni
-  const [last, setLast] = useState({ game: game?.game, quest: quest?.game });
-  if (last.game !== game?.game || last.quest !== quest?.game) {
-    setLast({ game: game?.game, quest: quest?.game });
-    if (game && last.game !== game.game) setTab('game');
+  const [last, setLast] = useState({ game: game?.game, quest: quest?.game, awards });
+  if (last.game !== game?.game || last.quest !== quest?.game || last.awards !== awards) {
+    setLast({ game: game?.game, quest: quest?.game, awards });
+    if (awards && !last.awards) setTab('game');
+    else if (game && last.game !== game.game) setTab('game');
     else if (quest && !last.quest) setTab('quest');
   }
   const onQuest = tab === 'quest' && !!quest;
@@ -261,19 +294,38 @@ function Room({ room, onExit }) {
     const { maxPlayers, slots = 0 } = getGame(id);
     const playerNames = present(room.members).slice(0, maxPlayers).map((m) => m.name);
     while (playerNames.length < slots) playerNames.push('');
+    if (awards) patchEvening({ awards: false });
     room.openChannel(id === 'quest' ? 'quest' : 'game', id, { playerNames });
   };
-  const closeGame = () => { room.closeChannel('game'); setTab('game'); };
-  const closeQuest = () => { room.closeChannel('quest'); setTab('game'); };
+  // Chiudendo un gioco la sua partita passa ai totali della serata
+  const close = (name) => {
+    const { game: id } = room.channels[name];
+    room.changeEvening((e) => (e ? record(e, id, null) : e));
+    room.closeChannel(name);
+    setTab('game');
+  };
+  const closeGame = () => close('game');
+  const closeQuest = () => close('quest');
   // Cambiando host il gioco riparte dal salvataggio, coi compiti nuovi
   const role = room.isHost ? 'host' : 'guest';
+
+  let content;
+  if (game) content = <Channel key={`${game.game}-${role}`} room={room} name="game" visible={!onQuest} toRoom={closeGame} onExit={() => setMenu(true)} />;
+  else if (awards) {
+    content = (
+      <EveningAwards
+        evening={evening}
+        isHost={room.isHost}
+        onBack={() => patchEvening({ awards: false })}
+        onRestart={() => room.changeEvening(() => NEW_EVENING)}
+      />
+    );
+  } else content = <Home room={room} evening={evening} visible={!onQuest} onPick={open} onAwards={() => patchEvening({ awards: true })} onBack={() => setMenu(true)} />;
 
   return (
     <div className={quest && !onQuest ? 'room--quest' : ''}>
       <div hidden={onQuest} data-game={game?.game ?? 'online'}>
-        {game
-          ? <Channel key={`${game.game}-${role}`} room={room} name="game" visible={!onQuest} toRoom={closeGame} onExit={() => setMenu(true)} />
-          : <Home room={room} visible={!onQuest} onPick={open} onBack={() => setMenu(true)} />}
+        {content}
       </div>
       {quest && (
         <div data-game="quest">
@@ -283,7 +335,7 @@ function Room({ room, onExit }) {
       {quest && !onQuest && (
         <button className="quest-button" data-game="quest" onClick={() => setTab('quest')} aria-label="Apri Signor Quest" title="Signor Quest">🎯</button>
       )}
-      {menu && <RoomMenu room={room} onCloseGame={closeGame} onCloseQuest={closeQuest} onHome={onExit} onClose={() => setMenu(false)} />}
+      {menu && <RoomMenu room={room} evening={evening} onCloseGame={closeGame} onCloseQuest={closeQuest} onHome={onExit} onClose={() => setMenu(false)} />}
       {room.notification && <div className="system-notification">{room.notification}</div>}
       {!room.isConnected && <div className="system-notification">📡 Connessione persa, riconnessione in corso…</div>}
     </div>

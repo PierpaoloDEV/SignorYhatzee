@@ -82,7 +82,7 @@ test('si può entrare anche a partita iniziata, ricevendo quello che è in corso
   await sync(room);
   const late = await client();
   const seat = await ask(late, 'join_room', { code: room.code, playerName: 'Carlo' }, 'joined_successfully');
-  assert.deepEqual(seat.channels, { game: { game: 'drago', view: { turn: 1 }, seq: 7, secret: null, save: null }, quest: null });
+  assert.deepEqual(seat.channels, { game: { game: 'drago', view: { turn: 1 }, seq: 7, secret: null, save: null }, quest: null, evening: null });
 });
 
 test('le mosse arrivano all\'host con il vero mittente, solo se il gioco è quello aperto', async () => {
@@ -108,6 +108,17 @@ test('Signor Quest resta aperto mentre gli altri giochi cambiano', async () => {
   const { channels } = server.rooms.get(room.code);
   assert.equal(channels.game, null);
   assert.equal(channels.quest.game, 'quest');
+});
+
+test('la classifica della serata resta a giochi chiusi e non blocca la modalità astemio', async () => {
+  const room = await twoPlayers();
+  await sync(room, { channel: 'evening', game: 'evening', view: { games: 2 } });
+  const updated = next(room.guest, 'room_updated');
+  room.host.emit('set_sober', { sober: true });
+  assert.equal((await updated).sober, true);
+  const late = await client();
+  const seat = await ask(late, 'join_room', { code: room.code, playerName: 'Carlo' }, 'joined_successfully');
+  assert.deepEqual(seat.channels.evening.view, { games: 2 });
 });
 
 test('ognuno riceve solo il suo segreto, e il salvataggio va solo a chi diventa host', async () => {

@@ -4,16 +4,23 @@ import EventModal from '../../../components/EventModal';
 import GameHeader from '../../../components/GameHeader';
 import InfoButton from '../../../components/InfoButton';
 import InfoList from '../../../components/InfoList';
+import SipCount from '../../../components/SipCount';
+import SipPicker from '../../../components/SipPicker';
 import TurnBanner from '../../../components/TurnBanner';
 import TurnNote from '../../../components/TurnNote';
 import { useSound } from '../../../hooks/useSound';
+import { plannedSips } from '../../../utils/sips';
 import { useSober } from '../../../utils/sober';
 import { cellsFor } from '../constants/cells';
 import { EVENT_TITLES, typeOf } from '../constants/cellTypes';
 import Board from './Board';
 
-function CellModal({ cell, saved = [], waitFor, onClose }) {
+const DRINKS = /\bbev|\bber|sors|shot|brindisi/i;
+
+// drinkers: { players, planned } se è una casella su cui si beve
+function CellModal({ cell, saved = [], waitFor, drinkers, onClose }) {
   const type = typeOf(cell, useSober());
+  const [sips, setSips] = useState(drinkers?.planned);
   return (
     <EventModal
       icon={type.icon}
@@ -23,8 +30,9 @@ function CellModal({ cell, saved = [], waitFor, onClose }) {
       color={type.color}
       shake={cell.tipo === 'drago' || cell.tipo === 'sfortuna'}
       waitFor={waitFor}
-      onClose={onClose}
+      onClose={() => onClose(sips)}
     >
+      {drinkers && !waitFor && <SipPicker players={drinkers.players} sips={sips} onChange={setSips} />}
       {saved.length > 0 && <p className="event-text">🛡️ Squama di Drago: {saved.join(', ')} non {saved.length > 1 ? 'tornano' : 'torna'} indietro!</p>}
     </EventModal>
   );
@@ -36,7 +44,7 @@ const remaining = (turnsLeft) =>
 export default function BoardScreen({ state, onExit }) {
   const {
     players, currentPlayerIndex, lastRoll, rolling, resolving,
-    activeCell, eventModalOpen, rollDice, closeEventModal, resetGame, lastingEffects, saves, can,
+    activeCell, eventModalOpen, rollDice, closeEventModal, resetGame, lastingEffects, saves, drunk, changeSips, can,
   } = state;
   const sober = useSober();
   const cells = cellsFor(sober);
@@ -47,6 +55,10 @@ export default function BoardScreen({ state, onExit }) {
     eventModalOpen && activeCell ? `${currentPlayerIndex}-${activeCell.numero}` : null,
     (landed) => landed && (typeOf(activeCell, sober).sound ?? 'step'),
   );
+
+  const canClose = can('closeEventModal');
+  const { dice = 0, ...certain } = activeCell?.sips ?? {};
+  const planned = plannedSips(dice ? { me: Math.ceil((lastRoll ?? 0) * dice) } : certain, players.length, currentPlayerIndex);
 
   const effects = lastingEffects.map((e) => ({
     key: `${e.player}-${e.cell}`,
@@ -74,10 +86,11 @@ export default function BoardScreen({ state, onExit }) {
             {rolling ? '⏳ Lancio...' : '🎲 Tira il dado'}
           </button>
         </div>
+        <SipCount players={players} drunk={drunk} canChange={(i) => can('changeSips', i)} onChange={changeSips} />
       </main>
 
       {eventModalOpen && activeCell
-        ? <CellModal key={activeCell.numero} cell={activeCell} saved={saves.map((i) => players[i].name)} waitFor={can('closeEventModal') ? null : name} onClose={closeEventModal} />
+        ? <CellModal key={activeCell.numero} cell={activeCell} saved={saves.map((i) => players[i].name)} waitFor={canClose ? null : name} drinkers={!sober && DRINKS.test(activeCell.testo) ? { players, planned } : null} onClose={closeEventModal} />
         : inspectedCell && <CellModal cell={inspectedCell} onClose={() => setInspectedCell(null)} />}
     </div>
   );

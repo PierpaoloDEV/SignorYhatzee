@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { isPresent, useOnline } from './context';
+import { useReport } from './useReport';
 
 const isFunction = (v) => typeof v === 'function';
 const dataOf = (state) => Object.fromEntries(Object.entries(state).filter(([, v]) => !isFunction(v)));
@@ -20,9 +21,10 @@ const mayPlay = (net, who, { name, isHost }) =>
  * rules:
  * - who(state, action, args): nome di chi può fare la mossa, undefined = solo l'host
  * - loose: mosse valide anche se nel frattempo lo stato è cambiato
+ * - result(state): come va la partita, per la classifica della serata (vedi evening.js)
  * - publicView(data), secretOf(data, name): per i giochi con informazioni segrete
  */
-export function useShared(state, { who, loose = [], publicView = (d) => d, secretOf }) {
+export function useShared(state, { who, loose = [], publicView = (d) => d, secretOf, result }) {
   const net = useOnline();
   const isHost = !!net?.isHost;
   const seq = useRef(0);
@@ -42,6 +44,8 @@ export function useShared(state, { who, loose = [], publicView = (d) => d, secre
     seq.current = Math.max(seq.current + 1, Date.now());
     publish({ ...JSON.parse(payload), seq: seq.current });
   }, [payload, isConnected, publish]);
+
+  useReport(net, isHost && result ? result(state) : null);
 
   // Host: una mossa per render, così ognuna vede lo stato lasciato dalla precedente
   useEffect(() => {

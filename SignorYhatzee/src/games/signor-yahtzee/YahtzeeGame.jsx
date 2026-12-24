@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useOnline } from "../../online/context";
+import { withPlaces } from "../../online/evening";
+import { useReport } from "../../online/useReport";
 import { saveName, useSober } from "../../utils/sober";
 import { load } from "../../utils/storage";
 import { useGameState } from "./hooks/useGameState";
@@ -38,6 +40,10 @@ export default function YahtzeeGame({ onExit }) {
   const [saved] = useState(() => (net ? null : load(saveName("yahtzee", sober))));
   const state = useGameState(room, saved, sober);
   const { setup, handleRemoteAction } = state;
+
+  const over = !setup && state.isGameOver();
+  const rows = state.players.map((name) => ({ name, sips: state.drinkStats[name] || 0 }));
+  useReport(net, setup ? null : { over, players: over ? withPlaces(rows, rows.map((_, i) => state.totalScore(i))) : rows });
 
   // Host: esegue le mosse ricevute una per render, così ognuna vede lo stato
   // lasciato dalla precedente e nessuna va persa.

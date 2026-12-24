@@ -4,6 +4,7 @@ import { save } from '../../utils/storage';
 import { BOARD_SIZE } from './constants';
 import { useDragoGame } from './hooks/useDragoGame';
 import { CELLS } from './constants/cells';
+import { plannedSips } from '../../utils/sips';
 import { addLastingEffect, applyLanding, startTurnEffects } from './utils/effects';
 
 beforeEach(() => { vi.useFakeTimers(); localStorage.clear(); });
@@ -47,6 +48,30 @@ it('se una casella sposta il giocatore si attiva anche quella d\'arrivo', () => 
   expect(result.current.activeCell.numero).toBe(10);
   act(() => result.current.closeEventModal());
   expect(result.current).toMatchObject({ eventModalOpen: false, currentPlayerIndex: 1 });
+});
+
+it('conta i sorsi segnati nella finestra e quelli corretti a mano', () => {
+  const { result } = playFrom([3, 0], 1);
+  act(() => result.current.closeEventModal([0, 2]));
+  act(() => result.current.closeEventModal(['x', -4])); // da un altro telefono può arrivare di tutto
+  act(() => result.current.changeSips(0, 50));
+  act(() => result.current.changeSips(1, -1));
+  expect(result.current.drunk).toEqual([1, 1]);
+  act(() => result.current.changeSips(0, -1));
+  act(() => result.current.changeSips(0, -1));
+  expect(result.current.drunk).toEqual([0, 1]);
+});
+
+it('i sorsi già segnati sono quelli scritti nella casella', () => {
+  const certain = CELLS.filter((c) => c.sips);
+  expect(certain.length).toBeGreaterThan(15);
+  for (const { numero, testo, sips } of certain) {
+    const drinks = /bev|bere|sors|shot|brindisi/i.test(testo);
+    expect(drinks, `casella ${numero}`).toBe(true);
+    const written = testo.match(/(\d) sors/)?.[1];
+    if (written && !sips.dice && numero !== 60) expect(Object.values(sips), `casella ${numero}`).toEqual([Number(written)]);
+  }
+  expect(plannedSips(CELLS[59].sips, 3, 1)).toEqual([4, 3, 4]);
 });
 
 it('le catene di caselle finiscono sempre', () => {

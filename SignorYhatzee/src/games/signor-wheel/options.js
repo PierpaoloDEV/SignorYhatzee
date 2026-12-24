@@ -10,13 +10,13 @@ export const RARITIES = {
 };
 
 // Le carte della ruota: hanno tutte la stessa probabilità, le rarità alte escono
-// meno perché hanno meno carte. `sober` è la versione per astemi.
+// meno perché hanno meno carte. `sips` è chi beve di sicuro, vedi plannedSips. `sober` è la versione per astemi.
 const ALL_OPTIONS = [
-  { label: 'Bevi 1', rarity: 'common', icon: '🍺', text: 'Bevi 1 sorso!',
+  { label: 'Bevi 1', sips: { me: 1 }, rarity: 'common', icon: '🍺', text: 'Bevi 1 sorso!',
     sober: { label: 'Barzelletta', icon: '🤡', text: "Racconta una barzelletta. Se non ride nessuno, raccontane un'altra." } },
-  { label: 'Bevi 2', rarity: 'common', icon: '🍻', text: 'Bevi 2 sorsi!',
+  { label: 'Bevi 2', sips: { me: 2 }, rarity: 'common', icon: '🍻', text: 'Bevi 2 sorsi!',
     sober: { label: 'Scioglilingua', icon: '👅', text: "Di' uno scioglilingua tre volte di fila senza sbagliare." } },
-  { label: 'Bevi 3', rarity: 'rare', icon: '🥃', text: 'Bevi 3 sorsi!',
+  { label: 'Bevi 3', sips: { me: 3 }, rarity: 'rare', icon: '🥃', text: 'Bevi 3 sorsi!',
     sober: { label: 'Obbligo', icon: '🎬', text: 'Il gruppo sceglie qualcosa da farti fare subito.' } },
   { label: 'Dai 1', rarity: 'common', icon: '🎯', text: 'Distribuisci 1 sorso!',
     sober: { label: 'Domanda', icon: '❓', text: 'Fai una domanda a chi vuoi: deve rispondere sinceramente.' } },
@@ -44,7 +44,7 @@ const ALL_OPTIONS = [
     sober: "Devi diventare il gemello del giocatore dopo di te fino al tuo prossimo turno. Devi ripetere ogni singolo movimento che sta facendo." },
   { label: 'Non ho mai', rarity: 'common', icon: '🙅‍♂️', text: 'Di\' qualcosa che non hai mai fatto. Chi l\'ha fatto deve bere.',
     sober: "Di' qualcosa che non hai mai fatto. Chi l'ha fatto alza la mano e racconta." },
-  { label: 'Social', rarity: 'rare', icon: '🥂', text: 'Brindisi collettivo! Bevono tutti.',
+  { label: 'Social', sips: { all: 1 }, rarity: 'rare', icon: '🥂', text: 'Brindisi collettivo! Bevono tutti.',
     sober: { label: 'Abbraccio', icon: '🫂', text: 'Abbraccio collettivo. Ne avete bisogno tutti.' } },
   { label: 'Vero o Falso', rarity: 'common', icon: '🎭', text: 'Di\' qualcosa, gli altri partecipanti devono indovinare se è vero o falso. Chi sbaglia beve.',
     sober: "Di' qualcosa, gli altri partecipanti devono indovinare se è vero o falso." },

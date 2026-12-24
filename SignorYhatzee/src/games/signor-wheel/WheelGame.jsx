@@ -6,8 +6,12 @@ import './signor-wheel.css';
 
 // Online gioca chi è di turno
 const RULES = {
-  who: ({ players, currentPlayerIndex }, action) =>
-    (['spinWheel', 'closeEventModal'].includes(action) ? players[currentPlayerIndex]?.name : undefined),
+  loose: ['changeSips'],
+  who: ({ players, currentPlayerIndex }, action, args) =>
+    (action === 'changeSips' ? players[args[0]]?.name : ['spinWheel', 'closeEventModal'].includes(action) ? players[currentPlayerIndex]?.name : undefined),
+  // Non finisce mai: alla serata porta solo i sorsi
+  result: ({ phase, players, drunk }) =>
+    (phase === 'setup' ? null : { over: false, players: players.map(({ name }, i) => ({ name, sips: drunk[i] ?? 0 })) }),
 };
 
 export default function WheelGame({ onExit }) {

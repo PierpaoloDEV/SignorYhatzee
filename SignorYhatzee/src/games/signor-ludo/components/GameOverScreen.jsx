@@ -1,14 +1,14 @@
 import EndActions from "../../../components/EndActions";
 import GameOver from "../../../components/GameOver";
-import { COLOR_HEX, FINISH, activeColors, nameOf } from "../utils/engine";
+import { COLORS, COLOR_HEX, finishedTokens, nameOf, ranking as rankingOf } from "../utils/engine";
 
 export default function GameOverScreen({ state, onExit }) {
-  const { finishOrder, tokens, pawnsCount, startGame, resetGame } = state;
-  const colors = [...finishOrder, ...activeColors(state).filter((c) => !finishOrder.includes(c))];
-  const ranking = colors.map((color) => ({
+  const { pawnsCount, drunk, sober, startGame, resetGame } = state;
+  const ranking = rankingOf(state).map((color) => ({
     name: nameOf(state, color),
     color: COLOR_HEX[color],
-    result: `${tokens[color].filter((t) => t.pos === FINISH).length}/${pawnsCount} 🏁`,
+    result: `${finishedTokens(state, color)}/${pawnsCount} 🏁`,
+    notes: sober ? [] : [`🍻 Sorsi bevuti: ${drunk?.[COLORS.indexOf(color)] ?? 0}`],
   }));
 
   return (

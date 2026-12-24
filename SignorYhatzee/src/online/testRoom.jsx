@@ -3,8 +3,10 @@ import { OnlineContext } from './context';
 
 // Solo per i test: una stanza finta con un telefono per nome, il primo è l'host.
 // Fa quello che farebbe il server, compreso dare a ognuno solo il suo segreto.
-export function openTestRoom(Game, names, save = { playerNames: names }) {
+export function openTestRoom(Game, names, save = { playerNames: names }, report = () => {}) {
   const members = names.map((name) => ({ id: name, name, connected: true }));
+  // All'host non torna indietro quello che pubblica
+  const hostChannel = { view: null, seq: 0, secret: null, save };
   let channel = { view: null, seq: 0, secrets: {}, save };
   let actions = [];
   const phones = names.map((name) => ({ name, box: document.body.appendChild(document.createElement('div')) }));
@@ -15,8 +17,8 @@ export function openTestRoom(Game, names, save = { playerNames: names }) {
     if (!members[i].connected || (!isHost && !channel.view)) return;
     const net = {
       me: members[i], members: [...members], isHost, isConnected: true, visible: true,
-      channel: { ...channel, secret: channel.secrets[phone.name] },
-      publish, consume, keepSave: () => {}, toRoom: () => {},
+      channel: isHost ? hostChannel : { ...channel, save: null, secret: channel.secrets[phone.name] },
+      publish, consume, report, keepSave: () => {}, toRoom: () => {},
       nextAction: isHost ? actions[0] ?? null : null,
       send: (action, args, seq) => { actions = [...actions, { action, args, seq, from: phone.name }]; },
     };

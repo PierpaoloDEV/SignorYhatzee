@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAutosave, useSaved } from '../../../hooks/useAutosave';
 import { uniqueNames } from '../../../utils/players';
 import { BOARD_SIZE, MAX_PLAYERS, MIN_PLAYERS, PAWN_COLORS, ROLL_ANIM_MS, ROLL_RESULT_PAUSE_MS } from '../constants';
+import { addSips, changeSip, cleanSips } from '../../../utils/sips';
 import { useSober } from '../../../utils/sober';
 import { cellsFor } from '../constants/cells';
 import { addLastingEffect, applyLanding, savedByShield, shieldedPlayers, startTurnEffects } from '../utils/effects';
@@ -21,13 +22,14 @@ export function useDragoGame() {
   const [eventModalOpen, setEventModalOpen] = useState(saved.eventModalOpen || false);
   const [lastingEffects, setLastingEffects] = useState(saved.lastingEffects || []);
 
+  const [drunk, setDrunk] = useState(saved.drunk || []); // sorsi di ognuno
   const [saves, setSaves] = useState(saved.saves || []); // chi è stato salvato dalla Squama sull'ultima casella
   const rollTimer = useRef(null);
   useEffect(() => () => clearTimeout(rollTimer.current), []);
 
   useAutosave(
     'drago',
-    { phase, playerNames, players, currentPlayerIndex, lastRoll, activeCell, eventModalOpen, lastingEffects, saves },
+    { phase, playerNames, players, currentPlayerIndex, lastRoll, activeCell, eventModalOpen, lastingEffects, saves, drunk },
     { playing: phase !== 'setup', busy: resolving },
   );
 
@@ -47,6 +49,7 @@ export function useDragoGame() {
     setActiveCell(null);
     setEventModalOpen(false);
     setLastingEffects([]);
+    setDrunk([]);
     setPhase('playing');
   }, [playerNames]);
 
@@ -80,7 +83,9 @@ export function useDragoGame() {
     }, ROLL_ANIM_MS);
   }, [currentPlayerIndex, players, eventModalOpen, resolving, landOn]);
 
-  const closeEventModal = useCallback(() => {
+  // sips: chi ha bevuto per questa casella
+  const closeEventModal = useCallback((sips) => {
+    setDrunk((d) => addSips(d, cleanSips(sips, players.length)));
     // Se la casella ha spostato il giocatore, vale anche quella d'arrivo
     const { position } = players[currentPlayerIndex];
     if (position !== activeCell.numero - 1) {
@@ -123,6 +128,8 @@ export function useDragoGame() {
     eventModalOpen,
     lastingEffects,
     saves,
+    drunk,
+    changeSips: (player, delta) => setDrunk((d) => changeSip(d, player, delta, players.length)),
     startGame,
     rollDice,
     closeEventModal,

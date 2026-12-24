@@ -56,6 +56,11 @@ const addPopup = (game, ...messages) => ({
   popup: [game.popup, ...messages].filter(Boolean).join("\n\n") || null,
 });
 
+// Segna i sorsi: { colore: quanti }
+const drink = (game, sips) => (game.sober ? game : {
+  ...game, drunk: COLORS.map((c, i) => (game.drunk?.[i] ?? 0) + (sips[c] ?? 0)),
+});
+
 export function newGame({ playerNames, pawnsCount, diceCount, sober = false }) {
   // Online i posti vuoti possono mancare del tutto
   const plays = (i) => !!playerNames[i]?.trim();
@@ -85,6 +90,8 @@ export function newGame({ playerNames, pawnsCount, diceCount, sober = false }) {
     finishOrder: [],
     inactiveTurns: [0, 0, 0, 0],
     popup: null,
+    drunk: [0, 0, 0, 0], // sorsi di ogni colore
+    giving: null, // chi ha fatto 6 e deve ancora scegliere chi beve
     ended: false,
   };
 }
@@ -108,13 +115,13 @@ export function applyRoll(game, dice) {
 
   if (next.sixesInARow >= 3) {
     next = addPopup(
-      { ...next, usedDice: dice.map(() => true) },
+      { ...drink(next, { [COLORS[game.currentPlayer]]: 3 }), usedDice: dice.map(() => true) },
       `🎲🎲🎲 3 VOLTE 6!\n${name}, il tuo turno finisce immediatamente${game.sober ? "!" : " e BEVI x3! 🍺🍺🍺"}`,
     );
     return { game: next, auto: { type: "advance", extra: false } };
   }
 
-  if (hasSix && !game.sober) next = addPopup(next, `${name} ha fatto 6!\nScegli chi beve e ritira!`);
+  if (hasSix && !game.sober) next = { ...addPopup(next, `${name} ha fatto 6!\nScegli chi beve e ritira!`), giving: COLORS[game.currentPlayer] };
 
   const playable = dice.findIndex((die) => movableTokens(next, die).length > 0);
   if (playable === -1) return { game: next, auto: { type: "advance", extra: hasSix } };
@@ -172,6 +179,7 @@ export function applyMove(game, tokenId) {
     const victim = nameOf(game, captured);
     next.captureMsg = `💥 ${COLOR_LABELS[color]} ha catturato una pedina di ${COLOR_LABELS[captured]}!`;
     if (!game.sober) {
+      if (!isImmune(tokens[captured])) next = drink(next, { [captured]: 2 });
       next = addPopup(next, isImmune(tokens[captured])
         ? `💥 ${victim} è stato mangiato, ma ha un'altra pedina su una casella sicura: è immune!`
         : `💥 ${victim} è stato mangiato! Beve 2 sorsi!`);
@@ -180,6 +188,7 @@ export function applyMove(game, tokenId) {
 
   if (newPos === FINISH) {
     const immune = activeColors(game).filter((c) => c !== color && isImmune(tokens[c]));
+    next = drink(next, Object.fromEntries(activeColors(game).filter((c) => c !== color && !immune.includes(c)).map((c) => [c, 1])));
     const drinks = "\nTutti gli altri bevono!"
       + (immune.length > 0 ? `\n(Immuni: ${immune.map((c) => nameOf(game, c)).join(", ")})` : "");
     next = addPopup(next, `🏁 ${nameOf(game, color)} ha portato una pedina al traguardo!${game.sober ? "" : drinks}`);
@@ -209,7 +218,7 @@ export function advanceTurn(game, extra) {
   const idle = !allFinished(game.tokens[color])
     && game.tokens[color].every((t) => t.pos === BASE || t.pos === FINISH);
   const idleTurns = idle ? game.inactiveTurns[game.currentPlayer] + 1 : 0;
-  if (idleTurns >= 3 && !game.sober) next = addPopup(next, `💤 ${nameOf(game, color)} è inattivo da 3 turni! Beve!`);
+  if (idleTurns >= 3 && !game.sober) next = addPopup(drink(next, { [color]: 1 }), `💤 ${nameOf(game, color)} è inattivo da 3 turni! Beve!`);
   next.inactiveTurns = game.inactiveTurns.map((n, i) => (i === game.currentPlayer ? idleTurns % 3 : n));
 
   let player = game.currentPlayer;
@@ -220,5 +229,21 @@ export function advanceTurn(game, extra) {
   return next;
 }
 
-// La classifica si apre solo dopo aver letto l'ultimo popup.
-export const closePopup = (game) => ({ ...game, popup: null, screen: game.ended ? "over" : game.screen });
+export const finishedTokens = (game, color) => game.tokens[color].filter((t) => t.pos === FINISH).length;
+
+/** I colori dal primo all'ultimo: chi è arrivato, poi chi ha più pedine al traguardo */
+export const ranking = (game) => [
+  ...game.finishOrder,
+  ...activeColors(game).filter((c) => !game.finishOrder.includes(c)).sort((a, b) => finishedTokens(game, b) - finishedTokens(game, a)),
+];
+
+// La classifica si apre solo dopo aver letto l'ultimo popup. Chi ha fatto 6 lo
+// chiude scegliendo chi beve (to)
+export function closePopup(game, to) {
+  let next = game;
+  if (game.giving) {
+    if (to === game.giving || !activeColors(game).includes(to)) return game;
+    next = { ...drink(game, { [to]: 1 }), giving: null };
+  }
+  return { ...next, popup: null, screen: game.ended ? "over" : game.screen };
+}

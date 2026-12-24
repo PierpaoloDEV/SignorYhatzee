@@ -5,6 +5,7 @@ import { createContext, useContext } from 'react';
  * - me: { id, name }, members: [{ id, name, connected }], isHost, isConnected
  * - channel: { game, view, seq, secret, save } ricevuto dal server
  * - publish(data), send(action, args, seq), nextAction, consume()
+ * - report(result): host, segna la partita nella classifica della serata
  * - visible: false mentre il gioco va avanti in sottofondo
  */
 export const OnlineContext = createContext(null);

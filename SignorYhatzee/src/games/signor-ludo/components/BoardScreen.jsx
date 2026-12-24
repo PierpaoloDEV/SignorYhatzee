@@ -3,11 +3,13 @@ import GameHeader from "../../../components/GameHeader";
 import InfoButton from "../../../components/InfoButton";
 import InfoList from "../../../components/InfoList";
 import Modal from "../../../components/Modal";
+import PlayerButtons from "../../../components/PlayerButtons";
+import SipCount from "../../../components/SipCount";
 import TurnBanner from "../../../components/TurnBanner";
 import TurnNote from "../../../components/TurnNote";
 import { useSound } from "../../../hooks/useSound";
 import { forMode, useSober } from "../../../utils/sober";
-import { COLOR_EMOJIS, COLOR_HEX, nameOf } from "../utils/engine";
+import { COLORS, COLOR_EMOJIS, COLOR_HEX, activeColors, nameOf } from "../utils/engine";
 import { moveSound, popupSound } from "../utils/sounds";
 import Board from "./Board";
 
@@ -23,7 +25,8 @@ const RULES = [
 export default function BoardScreen({ state, onExit }) {
   const {
     color, tokens, diceValues, usedDice, activeDieIndex, setActiveDie, rolling, hasRolled, extraRoll,
-    selectableTokens, captureMsg, finishOrder, rollDice, handleTokenClick, resetGame, popup, handleClosePopup, can,
+    selectableTokens, captureMsg, finishOrder, rollDice, handleTokenClick, resetGame, popup, handleClosePopup,
+    giving, drunk, changeSips, can,
   } = state;
   const sober = useSober();
   const hex = COLOR_HEX[color];
@@ -31,6 +34,10 @@ export default function BoardScreen({ state, onExit }) {
   useSound(tokens, moveSound);
   useSound(popup, popupSound);
   const mine = can("rollDice");
+  const colors = activeColors(state);
+  const playerOf = (c) => ({ name: nameOf(state, c), color: COLOR_HEX[c] });
+  const others = colors.filter((c) => c !== giving);
+  const canClose = can("handleClosePopup");
   const choosing = selectableTokens.length > 0 && hasRolled && mine;
 
   return (
@@ -72,15 +79,16 @@ export default function BoardScreen({ state, onExit }) {
             {rolling ? "⏳ Lancio..." : "🎲 Tira il dado"}
           </button>
         </div>
+        <SipCount players={COLORS.map((c) => (colors.includes(c) ? playerOf(c) : null))} drunk={drunk ?? []} canChange={(i) => can("changeSips", i)} onChange={changeSips} />
       </main>
 
       {popup && (
         <Modal
-          actions={mine
-            ? <button className="btn btn-gold btn-block" onClick={handleClosePopup}>✅ Continua</button>
-            : <p className="hint">⏳ Continua <b>{nameOf(state, color)}</b></p>}
+          actions={(!canClose && <p className="hint">⏳ {giving ? "Sceglie" : "Continua"} <b>{nameOf(state, giving ?? color)}</b></p>)
+            || (!giving && <button className="btn btn-gold btn-block" onClick={() => handleClosePopup()}>✅ Continua</button>)}
         >
           <p className="modal-text">{!sober && "🍻 "}{popup}</p>
+          {giving && canClose && <PlayerButtons players={others.map(playerOf)} onPick={(i) => handleClosePopup(others[i])} />}
         </Modal>
       )}
     </div>

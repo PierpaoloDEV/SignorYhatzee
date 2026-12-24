@@ -2,9 +2,12 @@ import { memo, useRef, useState } from 'react';
 import ConfirmModal from '../../../components/ConfirmModal';
 import EventModal from '../../../components/EventModal';
 import GameHeader from '../../../components/GameHeader';
+import SipCount from '../../../components/SipCount';
+import SipPicker from '../../../components/SipPicker';
 import TurnBanner from '../../../components/TurnBanner';
 import TurnNote from '../../../components/TurnNote';
 import { useSound } from '../../../hooks/useSound';
+import { plannedSips } from '../../../utils/sips';
 import { useSober } from '../../../utils/sober';
 import { CARDS_BEFORE } from '../hooks/useWheelGame';
 import { RARITIES, optionsFor } from '../options';
@@ -42,7 +45,9 @@ function Odds() {
   );
 }
 
-function ResultModal({ result, waitFor, onClose }) {
+function ResultModal({ result, players, current, waitFor, onClose }) {
+  const sober = useSober();
+  const [sips, setSips] = useState(() => plannedSips(result.sips, players.length, current));
   const [rule, setRule] = useState('');
   const isRule = result.type === 'customRule';
   const customRule = rule.trim();
@@ -56,8 +61,10 @@ function ResultModal({ result, waitFor, onClose }) {
       color={result.color}
       closeLabel={isRule ? (customRule ? 'Salva e continua' : 'Salta') : 'Continua'}
       waitFor={waitFor}
-      onClose={() => onClose(customRule ? { customRule } : null)}
+      onClose={() => onClose({ ...(customRule && { customRule }), ...(!sober && { sips }) })}
     >
+      {/* Con le carte che durano si beve dopo: ci pensa il conto sotto alla ruota */}
+      {!sober && !waitFor && !result.type && <SipPicker players={players} sips={sips} onChange={setSips} />}
       {isRule && !waitFor && (
         <textarea
           className="text-input"
@@ -75,7 +82,7 @@ function ResultModal({ result, waitFor, onClose }) {
 export default function WheelScreen({ state, onExit }) {
   const {
     players, currentPlayerIndex, spinning, rotation, activeResult, eventModalOpen, stripItems,
-    spinWheel, closeEventModal, resetGame, can, online,
+    spinWheel, closeEventModal, resetGame, drunk, changeSips, can, online,
   } = state;
   const { name, color } = players[currentPlayerIndex];
   const swipeStart = useRef(null);
@@ -117,10 +124,11 @@ export default function WheelScreen({ state, onExit }) {
         <button className="btn btn-primary" onClick={spinWheel} disabled={eventModalOpen || spinning || !can('spinWheel')}>
           {spinning ? '🔓 Si apre…' : '🔑 Apri la cassa'}
         </button>
+        <SipCount players={players} drunk={drunk} canChange={(i) => can('changeSips', i)} onChange={changeSips} />
         <Odds />
       </main>
 
-      {eventModalOpen && activeResult && <ResultModal result={activeResult} waitFor={can('closeEventModal') ? null : name} onClose={closeEventModal} />}
+      {eventModalOpen && activeResult && <ResultModal result={activeResult} players={players} current={currentPlayerIndex} waitFor={can('closeEventModal') ? null : name} onClose={closeEventModal} />}
 
       {leaving && (
         <ConfirmModal

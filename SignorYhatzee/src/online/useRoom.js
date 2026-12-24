@@ -3,10 +3,10 @@ import io from 'socket.io-client';
 import { clearSession, loadSession, savedRoomCode, saveSession } from './session';
 
 const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3001';
-const NO_CHANNELS = { game: null, quest: null };
+const NO_CHANNELS = { game: null, quest: null, evening: null };
 
 // Connessione alla stanza. Non conosce le regole: i giochi si scambiano stato e
-// mosse attraverso due canali, `game` e `quest`.
+// mosse attraverso due canali, `game` e `quest`; `evening` è la classifica della serata.
 export function useRoom() {
   const [socket] = useState(() => io(BACKEND_URL, { autoConnect: false }));
   const [isConnected, setIsConnected] = useState(false);
@@ -17,6 +17,8 @@ export function useRoom() {
   const [members, setMembers] = useState([]);
   const [sober, setSober] = useState(false); // stanza astemia
   const [channels, setChannels] = useState(NO_CHANNELS);
+  // Un server non ancora aggiornato non passa la classifica agli altri
+  const [sharesEvening, setSharesEvening] = useState(true);
   const [actions, setActions] = useState([]); // mosse ricevute, da eseguire una alla volta
   const [error, setError] = useState(null);
   const [notification, setNotification] = useState(null);
@@ -48,6 +50,7 @@ export function useRoom() {
       setMembers(room.players);
       setSober(!!room.sober);
       setChannels(room.channels);
+      setSharesEvening('evening' in room.channels);
       setActions([]);
       setError(null);
       setIsRejoining(false);
@@ -106,6 +109,16 @@ export function useRoom() {
   }, [socket]);
 
   const publish = useCallback((channel, data) => emitLive('sync_channel', { channel, ...data }), [emitLive]);
+  const isHost = code !== null && hostId === playerId;
+  const evening = channels.evening?.view ?? null;
+  const changeEvening = useCallback((change) => setChannels((all) => {
+    const view = change(all.evening?.view ?? null);
+    return view === all.evening?.view ? all : { ...all, evening: { game: 'evening', view } };
+  }), []);
+  useEffect(() => {
+    if (isHost && isConnected && evening) publish('evening', { game: 'evening', view: evening });
+  }, [isHost, isConnected, evening, publish]);
+
   const leaveRoom = () => { emitLive('leave_room'); forget(); };
 
   return {
@@ -114,10 +127,13 @@ export function useRoom() {
     code,
     members,
     me: members.find((m) => m.id === playerId) ?? { id: playerId, name: '' },
-    isHost: code !== null && hostId === playerId,
+    isHost,
     hostId,
     sober,
     channels,
+    evening,
+    changeEvening,
+    sharesEvening,
     actions,
     error,
     setError,

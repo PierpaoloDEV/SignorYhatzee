@@ -9,7 +9,9 @@ const MAX_ROOMS = 5000;
 const MAX_NAME_LENGTH = 16;
 const MAX_FAILED_JOINS = 10; // per connessione: frena chi prova codici a caso
 // Il gioco in corso e, in sottofondo, Signor Quest
-const CHANNELS = ['game', 'quest'];
+const GAME_CHANNELS = ['game', 'quest'];
+// Più la classifica della serata, che resta anche a giochi chiusi
+const CHANNELS = [...GAME_CHANNELS, 'evening'];
 
 const isObject = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
 const cleanName = (v) => (typeof v === 'string' ? v.trim().slice(0, MAX_NAME_LENGTH) : '');
@@ -35,7 +37,7 @@ const channelsFor = (room, playerId) => Object.fromEntries(
  * - `socketId` è null mentre il giocatore è disconnesso: il posto resta suo
  *   per `graceMs`, poi viene rimosso.
  * - `sober`: stanza astemia, i giochi tolgono le regole sul bere.
- * - `channels`: { game, quest }, ognuno null o { game, view, seq, secrets, save },
+ * - `channels`: { game, quest, evening }, ognuno null o { game, view, seq, secrets, save },
  *   come li ha inviati l'host. Il server non conosce le regole dei giochi:
  *   è l'host a controllare che ogni mossa sia permessa.
  */
@@ -161,7 +163,7 @@ export function createGameServer({ corsOrigin = '*', graceMs = 3 * 60 * 60_000 }
       leave(socket);
       const code = newRoomCode();
       const player = createPlayer(name);
-      const room = { hostId: player.id, sober: sober === true, players: [player], channels: { game: null, quest: null } };
+      const room = { hostId: player.id, sober: sober === true, players: [player], channels: { game: null, quest: null, evening: null } };
       rooms.set(code, room);
       seat(socket, code, room, player, 'room_created');
     });
@@ -224,7 +226,7 @@ export function createGameServer({ corsOrigin = '*', graceMs = 3 * 60 * 60_000 }
     // Host, a giochi chiusi: con le partite in corso le regole non si cambiano
     on('set_sober', ({ sober }) => {
       const me = current();
-      if (!me?.isHost || CHANNELS.some((name) => me.room.channels[name])) return;
+      if (!me?.isHost || GAME_CHANNELS.some((name) => me.room.channels[name])) return;
       me.room.sober = sober === true;
       broadcast(me.code, me.room);
     });

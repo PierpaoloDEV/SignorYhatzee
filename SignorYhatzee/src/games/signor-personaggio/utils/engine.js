@@ -120,7 +120,5 @@ export const publicGame = (game) => (game.players
   : game);
 
 // Chi ha indovinato dal primo all'ultimo, chi è rimasto, poi gli arresi: chi ha resistito di più sta davanti
-export function ranking(game) {
-  const score = ({ end: { type, order } }) => ({ guessed: 1000 - order, last: 500, gaveUp: order })[type];
-  return [...game.players].sort((a, b) => score(b) - score(a));
-}
+export const placeValue = ({ end: { type, order } }) => ({ guessed: 1000 - order, last: 500, gaveUp: order })[type];
+export const ranking = (game) => [...game.players].sort((a, b) => placeValue(b) - placeValue(a));

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useSound } from '../hooks/useSound';
+import Ranking from './Ranking';
 
-const MEDALS = ['🥇', '🥈', '🥉'];
 const CONFETTI_COLORS = ['#f59e0b', '#fbbf24', '#fef3c7', '#ffffff', '#ef4444'];
 
 const makeConfetti = () => Array.from({ length: 50 }, () => {
@@ -17,8 +17,8 @@ const makeConfetti = () => Array.from({ length: 50 }, () => {
 });
 
 // Schermata finale di tutti i giochi.
-// ranking: [{ name, color, result, notes: [] }], dal primo all'ultimo.
-export default function GameOver({ winner, subtitle, ranking, children }) {
+// ranking: vedi Ranking. awards: i premi della serata, [{ icon, title, names, note }]
+export default function GameOver({ winner, subtitle, awards = [], ranking, children }) {
   const [confetti] = useState(makeConfetti);
   useSound('over', () => 'win', { onMount: true });
 
@@ -32,20 +32,23 @@ export default function GameOver({ winner, subtitle, ranking, children }) {
           <p className="subtitle">{subtitle}</p>
         </div>
 
-        <div className="panel">
-          <div className="info-list">
-            {ranking.map((p, i) => (
-              <div key={p.name} className="rank-row" style={p.color && { '--player-color': p.color }}>
-                <span className="rank-medal">{MEDALS[i] ?? `${i + 1}°`}</span>
-                {p.color && <span className="dot" />}
-                <span className="rank-name">{p.name}</span>
-                <span className="rank-result">
-                  {p.result}
-                  {p.notes?.map((note) => <small key={note}>{note}</small>)}
-                </span>
+        {awards.length > 0 && (
+          <div className="panel">
+            {awards.map(({ icon, title, names, note }) => (
+              <div key={title} className="award">
+                <span className="award-icon">{icon}</span>
+                <div>
+                  <span className="option-label">{title}</span>
+                  <strong>{names.join(', ')}</strong>
+                  <small>{note}</small>
+                </div>
               </div>
             ))}
           </div>
+        )}
+
+        <div className="panel">
+          <Ranking rows={ranking} />
           {children}
         </div>
       </main>

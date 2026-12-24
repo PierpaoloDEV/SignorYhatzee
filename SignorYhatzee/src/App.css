@@ -373,12 +373,40 @@ select.text-input option { background: var(--surface); }
 .rank-result { min-width: 0; display: flex; flex-direction: column; align-items: flex-end; font-weight: 700; text-align: right; overflow-wrap: anywhere; }
 .rank-result small { color: var(--muted); font-weight: 500; }
 
+.award { display: flex; align-items: center; gap: 12px; }
+.award-icon { font-size: 2rem; }
+.award div { min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.award small { color: var(--muted); }
+
 .confetti { position: fixed; inset: 0; z-index: var(--z-effect); overflow: hidden; pointer-events: none; }
 .confetti span { position: absolute; top: -20px; opacity: 0; animation: confetti-fall linear 3; }
 @keyframes confetti-fall {
   from { transform: none; opacity: 1; }
   to   { transform: translateY(105vh) rotate(720deg); opacity: 0; }
 }
+
+/* ── Conto dei sorsi ─────────────────────────────────────── */
+.sip-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.sip-chip {
+  max-width: 100%;
+  min-height: 34px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px;
+  border: 1px solid var(--player-color, var(--line));
+  border-radius: 17px;
+  background: var(--fill);
+  font-size: .85rem;
+}
+.sip-chip span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sip-count { display: flex; flex-direction: column; align-items: center; gap: 8px; max-width: 480px; }
+.sip-mine { display: flex; align-items: center; gap: 8px; }
+.sip-picker { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 8px; }
+.sip-picker .sip-chip { min-height: 42px; border-radius: 21px; font-size: .95rem; }
+.sip-chip--on { background: color-mix(in srgb, var(--player-color) 30%, transparent); }
+.sip-edit { display: flex; align-items: center; justify-content: center; gap: 24px; font-size: 2.4rem; font-variant-numeric: tabular-nums; }
+.sip-edit strong { min-width: 2ch; }
 
 /* Riga con un nome e il suo pulsante */
 .manage-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }

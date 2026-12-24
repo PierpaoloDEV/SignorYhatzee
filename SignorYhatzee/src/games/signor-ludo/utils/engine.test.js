@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { BASE, COLORS, FINISH, advanceTurn, applyMove, applyRoll, closePopup, computeNewPos, isValidMove, newGame } from './engine';
+import { BASE, COLORS, FINISH, activeColors, advanceTurn, applyMove, applyRoll, closePopup, computeNewPos, isValidMove, newGame } from './engine';
 
 const start = (over = {}) => newGame({ playerNames: ['Ada', '', 'Bob', ''], pawnsCount: 1, diceCount: 1, ...over });
+// Chiude la finestra; dopo un 6 fa bere il primo degli altri
+const close = (game) => closePopup(game, activeColors(game).find((c) => c !== game.giving));
 const place = (game, color, ...positions) => ({
   ...game,
   tokens: { ...game.tokens, [color]: positions.map((pos, i) => ({ id: `${color}-${i}`, color, pos })) },
@@ -46,9 +48,9 @@ describe('turni', () => {
   it('tre 6 di fila chiudono il turno, i rilanci per cattura non contano', () => {
     let game = place(start(), 'red', 1);
     game = rollAndMove(game, [6]);
-    game = rollAndMove(closePopup(game), [6]);
+    game = rollAndMove(close(game), [6]);
     expect(game.currentPlayer).toBe(0);
-    game = rollAndMove(closePopup(game), [6]);
+    game = rollAndMove(close(game), [6]);
     expect(game.popup).toContain('3 VOLTE 6');
     expect(game.currentPlayer).toBe(2);
 
@@ -74,6 +76,21 @@ describe('turni', () => {
 });
 
 describe('fine partita', () => {
+  it('conta i sorsi: il 6 a chi si sceglie, 3 ai tre 6, 2 a chi è mangiato, 1 agli altri al traguardo', () => {
+    let game = rollAndMove(place(start(), 'red', 1), [6]);
+    expect(game.giving).toBe('red');
+    expect(closePopup(game, 'red')).toBe(game); // non a sé stessi
+    expect(closePopup(game, 'green')).toBe(game); // né a chi non gioca
+    game = closePopup(game, 'yellow');
+    expect(game).toMatchObject({ popup: null, giving: null, drunk: [0, 0, 1, 0] });
+    game = rollAndMove(close(rollAndMove(game, [6])), [6]);
+    expect(game.drunk).toEqual([3, 0, 2, 0]);
+
+    const finished = applyMove(rollAndMove(place(start({ pawnsCount: 2 }), 'red', 104, 104), [1]), 'red-0');
+    expect(finished.drunk).toEqual([0, 0, 1, 0]);
+    expect(rollAndMove(place(start({ sober: true }), 'red', 104), [1]).drunk).toEqual([0, 0, 0, 0]);
+  });
+
   it('la classifica arriva solo dopo l\'ultimo popup', () => {
     const game = rollAndMove(place(start(), 'red', 104), [1]);
     expect(game).toMatchObject({ ended: true, screen: 'game', finishOrder: ['red'] });
@@ -94,7 +111,7 @@ describe('fine partita', () => {
       let steps = 0;
       while (game.screen !== 'over') {
         expect(++steps).toBeLessThan(20_000);
-        game = closePopup(game);
+        game = close(game);
         if (game.screen === 'over') break;
         if (game.selectableTokens.length > 0) {
           game = applyMove(game, game.selectableTokens[Math.floor(Math.random() * game.selectableTokens.length)]);

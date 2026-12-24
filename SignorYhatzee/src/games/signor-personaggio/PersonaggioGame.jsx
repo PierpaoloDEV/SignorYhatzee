@@ -1,7 +1,8 @@
 import { isPresent, useOnline } from '../../online/context';
+import { withPlaces } from '../../online/evening';
 import { useShared } from '../../online/useShared';
 import { usePersonaggioGame } from './hooks/usePersonaggioGame';
-import { answererOf, knownBy, publicGame } from './utils/engine';
+import { answererOf, knownBy, placeValue, publicGame } from './utils/engine';
 import SetupScreen from './components/SetupScreen';
 import WriteScreen from './components/WriteScreen';
 import PlayScreen from './components/PlayScreen';
@@ -30,6 +31,11 @@ export default function PersonaggioGame({ onExit }) {
     },
     publicView: ({ game }) => ({ game: publicGame(game) }),
     secretOf: ({ game }, name) => (game.players ? knownBy(game, name) : null),
+    result: ({ game }) => {
+      if (game.screen === 'setup') return null;
+      const rows = game.players.map(({ name, drunk }) => ({ name, sips: drunk }));
+      return game.screen === 'over' ? { over: true, players: withPlaces(rows, game.players.map(placeValue)) } : { over: false, players: rows };
+    },
   });
 
   const Screen = SCREENS[state.game.screen];

@@ -1,8 +1,9 @@
+import { withPlaces } from '../../online/evening';
 import { useShared } from '../../online/useShared';
 import { useQuestGame } from './hooks/useQuestGame';
 import { useSound } from '../../hooks/useSound';
 import { popupSound } from './sounds';
-import { publicGame } from './utils/engine';
+import { publicGame, standings } from './utils/engine';
 import SetupScreen from './components/SetupScreen';
 import ReadScreen from './components/ReadScreen';
 import PlayScreen from './components/PlayScreen';
@@ -21,6 +22,13 @@ const RULES = {
   },
   publicView: ({ game }) => ({ game: publicGame(game), customQuests: [] }),
   secretOf: ({ game }, name) => game.players?.find((p) => p.name === name)?.quests,
+  result: ({ game }) => {
+    if (game.screen === 'setup') return null;
+    const rows = game.players.map(({ name, drunk }) => ({ name, sips: drunk }));
+    // Con zero punti a testa non vince nessuno
+    const ranked = game.screen === 'over' && standings(game).winners.length > 0;
+    return { over: game.screen === 'over', players: ranked ? withPlaces(rows, game.players.map((p) => p.points)) : rows };
+  },
 };
 
 export default function QuestGame({ onExit }) {

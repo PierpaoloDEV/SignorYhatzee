@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAutosave, useSaved } from "../../../hooks/useAutosave";
+import { useGame } from "../../../hooks/useGame";
 import { uniqueNames } from "../../../utils/players";
+import { changeSip } from "../../../utils/sips";
 import { useSober } from "../../../utils/sober";
 import { COLORS, advanceTurn, applyMove, applyRoll, closePopup, newGame, selectDie } from "../utils/engine";
 
@@ -18,7 +20,7 @@ const SETUP = {
 export function useLudoState() {
   const sober = useSober();
   const readSaved = useSaved("ludo");
-  const [game, setGame] = useState(() => ({ ...SETUP, ...readSaved() }));
+  const [game, setGame, latest] = useGame(() => ({ ...SETUP, ...readSaved() }));
   const [rolling, setRolling] = useState(false);
   const [autoPlaying, setAutoPlaying] = useState(false); // mossa o cambio turno automatico in arrivo
   const timer = useRef(null);
@@ -52,7 +54,7 @@ export function useLudoState() {
 
     timer.current = setTimeout(() => {
       const dice = Array.from({ length: game.diceCount }, () => Math.floor(Math.random() * 6) + 1);
-      const { game: rolled, auto } = applyRoll(game, dice);
+      const { game: rolled, auto } = applyRoll(latest.current, dice);
       setRolling(false);
       setGame(rolled);
       if (!auto) return;
@@ -68,7 +70,7 @@ export function useLudoState() {
 
   const handleTokenClick = useCallback(
     (id) => setGame((g) => (g.selectableTokens.includes(id) ? applyMove(g, id) : g)),
-    [],
+    [setGame],
   );
 
   const patch = (key) => (value) => setGame((g) => ({ ...g, [key]: value }));
@@ -82,7 +84,8 @@ export function useLudoState() {
     setDiceCount: patch("diceCount"),
     setActiveDie: (index) => !autoPlaying && setGame((g) => selectDie(g, index)),
     handleTokenClick,
-    handleClosePopup: () => setGame(closePopup),
+    handleClosePopup: (to) => setGame((g) => closePopup(g, to)),
+    changeSips: (player, delta) => setGame((g) => ({ ...g, drunk: changeSip(g.drunk ?? [], player, delta, COLORS.length) })),
     startGame,
     resetGame,
     rollDice,

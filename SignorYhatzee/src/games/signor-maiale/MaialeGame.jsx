@@ -1,6 +1,8 @@
+import { withPlaces } from '../../online/evening';
 import { useShared } from '../../online/useShared';
 import { useMaialeGame } from './hooks/useMaialeGame';
 import { useMaialeSounds } from './hooks/useMaialeSounds';
+import { placeValue } from './utils/engine';
 import SetupScreen from './components/SetupScreen';
 import PickScreen from './components/PickScreen';
 import RaceScreen from './components/RaceScreen';
@@ -21,6 +23,13 @@ const RULES = {
       case 'giveSip': return game.players?.[game.queue[0]?.from]?.name;
       default: return undefined;
     }
+  },
+  result: ({ game }) => {
+    if (!['race', 'over'].includes(game.screen)) return null;
+    const rows = game.players.map(({ name, drunk }) => ({ name, sips: drunk }));
+    // Se vince un randagio perdono tutti
+    const ranked = game.screen === 'over' && game.players.some((p) => game.winners.includes(p.pig));
+    return { over: game.screen === 'over', players: ranked ? withPlaces(rows, game.players.map((p) => placeValue(game, p))) : rows };
   },
 };
 

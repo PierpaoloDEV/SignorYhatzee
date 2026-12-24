@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAutosave, useSaved } from '../../../hooks/useAutosave';
 import { uniqueNames } from '../../../utils/players';
+import { addSips, changeSip, cleanSips } from '../../../utils/sips';
 import { useSober } from '../../../utils/sober';
 import { optionsFor } from '../options';
 import { CARD_WIDTH, REVEAL_MS, SPIN_MS, centerOf } from '../spin';
@@ -42,13 +43,14 @@ export function useWheelGame() {
   const [effects, setEffects] = useState(() => loadEffects(saved.effects)); // tipo di effetto -> indici dei giocatori
   const [nameChangedPlayers, setNameChangedPlayers] = useState(saved.nameChangedPlayers || []);
   const [customRules, setCustomRules] = useState(saved.customRules || []);
+  const [drunk, setDrunk] = useState(saved.drunk || []); // sorsi di ognuno
 
   const spinTimer = useRef(null);
   useEffect(() => () => clearTimeout(spinTimer.current), []);
 
   useAutosave('wheel', {
     phase, playerNames, players, currentPlayerIndex, activeResult, eventModalOpen,
-    rotation, stripItems, effects, nameChangedPlayers, customRules,
+    rotation, stripItems, effects, nameChangedPlayers, customRules, drunk,
   }, { playing: phase !== 'setup', busy: spinning });
 
   const clearTable = () => {
@@ -62,6 +64,7 @@ export function useWheelGame() {
     setEffects({});
     setNameChangedPlayers([]);
     setCustomRules([]);
+    setDrunk([]);
   };
 
   const startGame = () => {
@@ -116,8 +119,10 @@ export function useWheelGame() {
     }, SPIN_MS + REVEAL_MS);
   };
 
+  // eventData: { customRule, sips }, la regola inventata e chi ha bevuto
   const closeEventModal = (eventData = null) => {
     setEventModalOpen(false);
+    setDrunk((d) => addSips(d, cleanSips(eventData?.sips, players.length)));
 
     const customRule = eventData?.customRule;
     if (typeof customRule === 'string') { // può arrivare da un altro telefono
@@ -136,7 +141,8 @@ export function useWheelGame() {
   return {
     phase, playerNames, setPlayerNames, players, currentPlayerIndex,
     spinning, rotation, activeResult, eventModalOpen, stripItems,
-    effects, nameChangedPlayers, customRules,
+    effects, nameChangedPlayers, customRules, drunk,
+    changeSips: (player, delta) => setDrunk((d) => changeSip(d, player, delta, players.length)),
     startGame, spinWheel, closeEventModal, resetGame,
     MAX_PLAYERS, MIN_PLAYERS,
   };

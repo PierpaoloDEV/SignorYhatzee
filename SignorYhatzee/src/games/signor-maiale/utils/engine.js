@@ -691,11 +691,9 @@ export function avenge(game, player, pig) {
 }
 
 // Vincitori, poi i vivi dal più avanti, poi i morti dall'ultimo caduto
-export function ranking(game) {
-  const value = ({ pig }) => {
-    const { pos, deathRound } = game.pigs[pig];
-    if (game.winners.includes(pig)) return 10000;
-    return deathRound === null ? 1000 + pos : deathRound;
-  };
-  return [...game.players].sort((a, b) => value(b) - value(a));
+export function placeValue(game, { pig }) {
+  const { pos, deathRound } = game.pigs[pig];
+  if (game.winners.includes(pig)) return 10000;
+  return deathRound === null ? 1000 + pos : deathRound;
 }
+export const ranking = (game) => [...game.players].sort((a, b) => placeValue(game, b) - placeValue(game, a));
