@@ -7,6 +7,8 @@ Stato: **sviluppato** in `src/games/signor-maiale`, con vendetta e doping.
 
 1. Da 2 a 10 giocatori. Corrono da 4 a 9 maiali.
 2. Ognuno sceglie un maiale. Più giocatori possono puntare sullo stesso.
+   Poi lo veste con una skin (`skins.js`), solo estetica: quella base è l'emoji.
+   Chi punta su un maiale già scelto lo trova già vestito, i randagi restano base.
 3. I maiali non scelti corrono lo stesso: sono i **randagi**.
 4. Si preme "Via!". A ogni giro tutti i maiali vivi avanzano di 1-3 caselle.
 5. Dopo il movimento, ogni maiale può incappare in un evento.

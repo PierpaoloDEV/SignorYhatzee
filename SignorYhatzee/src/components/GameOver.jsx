@@ -18,7 +18,8 @@ const makeConfetti = () => Array.from({ length: 50 }, () => {
 
 // Schermata finale di tutti i giochi.
 // ranking: vedi Ranking. awards: i premi della serata, [{ icon, title, names, note }]
-export default function GameOver({ winner, subtitle, awards = [], ranking, children }) {
+// picture: un disegno del vincitore, se c'è
+export default function GameOver({ picture, winner, subtitle, awards = [], ranking, children }) {
   const [confetti] = useState(makeConfetti);
   useSound('over', () => 'win', { onMount: true });
 
@@ -28,6 +29,7 @@ export default function GameOver({ winner, subtitle, awards = [], ranking, child
       <main className="app-main">
         <div className="panel winner">
           <p className="event-label">🏆 Vince</p>
+          {picture && <div className="winner-picture">{picture}</div>}
           <p className="winner-name">{winner}</p>
           <p className="subtitle">{subtitle}</p>
         </div>

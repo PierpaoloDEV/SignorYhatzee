@@ -1,7 +1,10 @@
+import { useState } from 'react';
 import GameHeader from '../../../components/GameHeader';
 import TurnBanner from '../../../components/TurnBanner';
 import { isPresent } from '../../../online/context';
-import { ownersOf, pickingPlayer, pigOf } from '../utils/engine';
+import { isTaken, ownersOf, pickingPlayer, pigOf } from '../utils/engine';
+import Pig from './Pig';
+import SkinPicker from './SkinPicker';
 
 // Online: tocca a me o, se sono l'host, a chi è scollegato e non ha ancora scelto
 function roomPicker({ players }, net) {
@@ -15,7 +18,13 @@ export default function PickScreen({ state, onExit }) {
   const { game, pickPig, undoPick, resetGame, online } = state;
   const player = online ? roomPicker(game, online) : pickingPlayer(game);
   const missing = game.players.filter((p) => p.pig === null).map((p) => p.name);
-  const pick = (pig) => (online ? pickPig(pig, player) : pickPig(pig));
+  const [dressing, setDressing] = useState(null); // { pig, player }: il maiale scelto, ancora senza skin
+  // Un maiale già di un altro è già vestito
+  const pick = (pig) => (isTaken(game, pig, player) ? pickPig(pig, player) : setDressing({ pig, player }));
+  const dress = (skin) => {
+    pickPig(dressing.pig, dressing.player, skin);
+    setDressing(null);
+  };
 
   return (
     <div className="app">
@@ -30,7 +39,7 @@ export default function PickScreen({ state, onExit }) {
             const names = ownersOf(game, i).map((o) => game.players[o].name).join(', ');
             return (
               <button key={i} className="pig-card" style={{ '--pig-color': pigOf(game, i).color }} disabled={player < 0} onClick={() => pick(i)}>
-                <span className="pig-card-icon">🐷</span>
+                <span className="pig-card-icon"><Pig skin={game.pigs[i].skin} base="🐷" /></span>
                 <strong>{pigOf(game, i).name}</strong>
                 <small>{names || 'libero'}</small>
               </button>
@@ -43,6 +52,10 @@ export default function PickScreen({ state, onExit }) {
           <button className="btn btn-outline" disabled={player < 0} onClick={() => pick(Math.floor(Math.random() * game.pigCount))}>🎲 A caso</button>
         </div>
       </main>
+
+      {dressing && (
+        <SkinPicker name={pigOf(game, dressing.pig).name} skin={game.pigs[dressing.pig].skin} onPick={dress} onClose={() => setDressing(null)} />
+      )}
     </div>
   );
 }

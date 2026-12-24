@@ -5,6 +5,7 @@ import { NAMES, fakeAnimations, fixedRandom } from '../../soberPlay';
 import { save } from '../../utils/storage';
 import { PAUSE_S } from './constants';
 import MaialeGame from './MaialeGame';
+import { SKINS } from './skins';
 
 const [HOST, ...GUESTS] = NAMES;
 
@@ -47,7 +48,11 @@ describe('Signor Maiale online', () => {
       }
     };
     click(boxOf(HOST).querySelector('.panel > .btn-primary'));
-    NAMES.forEach((name, i) => click(boxOf(name).querySelectorAll('.pick-grid button, .pig-card')[i]));
+    // Un maiale a testa, ognuno con la sua skin; il primo tiene quello base
+    NAMES.forEach((name, i) => {
+      click(boxOf(name).querySelectorAll('.pig-card')[i]);
+      click(boxOf(name).querySelectorAll('.skin-card')[i]);
+    });
     return { room, boxOf, click, wait, view, go, settleRound };
   };
 
@@ -65,6 +70,15 @@ describe('Signor Maiale online', () => {
     wait(3000);
     expect(view().game.screen).toBe('over');
   }, 20000); // una gara intera su tre telefoni: a computer occupato ci mette un po'
+
+  it('la skin scelta la vedono tutti, in pista', () => {
+    const { boxOf, view } = open(1);
+    expect(view().game.pigs.map((p) => p.skin)).toEqual([...NAMES.map((_, i) => SKINS[i].id), null, null, null]);
+    NAMES.forEach((name) => {
+      const pigs = [...boxOf(name).querySelectorAll('.pig')].slice(0, 3);
+      expect(pigs.map((p) => p.querySelector('img')?.getAttribute('src') ?? p.textContent)).toEqual(['🐖', SKINS[1].image, SKINS[2].image]);
+    });
+  });
 
   it('dopo ogni giro l\'host aspetta, e se qualcuno usa la sua abilità la pausa riparte', () => {
     const { room, click, wait, view, go, settleRound } = open(1);
@@ -149,7 +163,7 @@ it('su un telefono solo Signor Maiale non fa aspettare tra un giro e l\'altro', 
   render(<MaialeGame onExit={() => {}} />);
   const click = (css, i = 0) => fireEvent.click(document.querySelectorAll(css)[i]);
   click('.panel > .btn-primary');
-  NAMES.forEach((_, i) => click('.pig-card', i));
+  NAMES.forEach((_, i) => { click('.pig-card', i); click('.skin-card', i); });
   click('.race-btn');
   for (let i = 0; i < 20 && !/Giro 2/.test(document.querySelector('.race-btn:not(:disabled)')?.textContent); i++) {
     act(() => vi.advanceTimersByTime(500));
@@ -157,6 +171,35 @@ it('su un telefono solo Signor Maiale non fa aspettare tra un giro e l\'altro', 
   }
   screen.getByRole('button', { name: /Giro 2/ });
   expect(screen.queryByText(/Tempo per le abilità/)).toBeNull();
+});
+
+it('la skin si sceglie dopo il maiale, tornando indietro non si è scelto niente', () => {
+  save('maiale', { screen: 'setup', playerNames: NAMES, pigCount: 4 });
+  render(<MaialeGame onExit={() => {}} />);
+  const click = (css, i = 0) => fireEvent.click(document.querySelectorAll(css)[i]);
+  const cards = () => [...document.querySelectorAll('.pig-card small')].map((e) => e.textContent);
+  click('.panel > .btn-primary');
+  click('.pig-card');
+  expect(document.querySelectorAll('.skin-card')).toHaveLength(SKINS.length);
+  fireEvent.click(screen.getByRole('button', { name: '↩ Indietro' }));
+  expect(cards()).toEqual(['libero', 'libero', 'libero', 'libero']);
+  click('.pig-card');
+  fireEvent.click(screen.getByRole('button', { name: 'Spiderpork' }));
+  expect(cards()[0]).toBe(NAMES[0]);
+  expect(document.querySelector('.pig-card img').getAttribute('src')).toBe(SKINS.find((s) => s.name === 'Spiderpork').image);
+  click('.pig-card'); // già vestito: non si sceglie la skin
+  expect(document.querySelector('.skin-card')).toBeNull();
+  expect(cards()[0]).toBe(`${NAMES[0]}, ${NAMES[1]}`);
+});
+
+it('i disegni delle skin sono SVG validi, con nomi e id tutti diversi', () => {
+  expect(new Set(SKINS.map((s) => s.id)).size).toBe(SKINS.length);
+  expect(new Set(SKINS.map((s) => s.name)).size).toBe(SKINS.length);
+  SKINS.filter((s) => s.id).forEach((s) => {
+    const svg = decodeURIComponent(s.image.replace('data:image/svg+xml,', ''));
+    expect(svg, s.id).not.toMatch(/undefined|NaN/);
+    expect(new DOMParser().parseFromString(svg, 'image/svg+xml').querySelector('parsererror'), s.id).toBeNull();
+  });
 });
 
 it('nella vendetta si legge di chi è ogni maiale vivo', () => {

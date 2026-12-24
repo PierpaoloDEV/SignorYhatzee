@@ -2,6 +2,7 @@ import EndActions from '../../../components/EndActions';
 import GameOver from '../../../components/GameOver';
 import { DEATHS } from '../constants';
 import { crossedBy, ownersOf, pigOf, ranking } from '../utils/engine';
+import Pig from './Pig';
 
 export default function GameOverScreen({ state, onExit }) {
   const { game, startGame, resetGame } = state;
@@ -23,8 +24,11 @@ export default function GameOverScreen({ state, onExit }) {
     };
   });
 
+  const dressed = game.winners.filter((w) => game.pigs[w].skin);
+
   return (
     <GameOver
+      picture={dressed.length > 0 && dressed.map((w) => <Pig key={w} skin={game.pigs[w].skin} />)}
       winner={champions.join(', ') || pigNames}
       subtitle={champions.length > 0 ? `${pigNames} ${game.winners.length > 1 ? 'tagliano' : 'taglia'} il traguardo${photo}` : 'Era un randagio: avete perso tutti! 🐗'}
       ranking={rows}

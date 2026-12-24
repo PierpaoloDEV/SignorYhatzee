@@ -106,7 +106,7 @@ export function useMaialeGame() {
     // Anche per la rivincita: si riscelgono i maiali
     startGame: () => restart((g) => engine.newRace({ ...g, playerNames: uniqueNames(g.playerNames), sober })),
     resetGame: () => restart(({ playerNames, pigCount, finish }) => ({ ...SETUP, playerNames, pigCount, finish })),
-    pickPig: (pig, player) => setGame((g) => engine.pickPig(g, pig, player)),
+    pickPig: (pig, player, skin) => setGame((g) => engine.pickPig(g, pig, player, skin)),
     undoPick: () => setGame(engine.undoPick),
     run,
     closePopup: () => { setGame(engine.closePopup); playWaiting(); },

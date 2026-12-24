@@ -2,6 +2,7 @@ import EventModal from '../../../components/EventModal';
 import Modal from '../../../components/Modal';
 import { DEATHS, disasterOf } from '../constants';
 import { DEATH_SIPS, deadStrays, isAlive, ownersOf, pigOf } from '../utils/engine';
+import Pig from './Pig';
 
 const names = (game, indexes) => indexes.map((i) => game.players[i].name).join(', ');
 
@@ -21,7 +22,7 @@ function DeathPopup({ game, pig, waitFor, onClose }) {
         : <button className="btn btn-primary btn-block" onClick={onClose}>Addio, {name}</button>}
     >
       <div className="death-stage" style={{ '--pig-color': color }} aria-hidden="true">
-        <span className="death-pig">🐖</span>
+        <span className="death-pig"><Pig skin={game.pigs[pig].skin} /></span>
         <span className="death-splat" />
         <span className={`death-weapon death-weapon--${motion}`}>{weapon}</span>
         <span className="death-boom">💥</span>

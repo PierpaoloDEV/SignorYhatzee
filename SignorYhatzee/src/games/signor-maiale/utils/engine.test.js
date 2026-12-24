@@ -7,7 +7,7 @@ import {
 
 const NAMES = ['Ada', 'Bob', 'Carla'];
 const start = (picks = [0, 1, 2], pigCount = 4) =>
-  picks.reduce(pickPig, newRace({ playerNames: NAMES.slice(0, picks.length), pigCount }));
+  picks.reduce((game, pig) => pickPig(game, pig), newRace({ playerNames: NAMES.slice(0, picks.length), pigCount }));
 // Valori "casuali" in ordine: per ogni maiale vivo passo, evento sì/no, quale (e che morte)
 const seq = (...values) => () => values.shift() ?? 0.99;
 const QUIET = [0, 0.99]; // avanza di 1, nessun evento
@@ -41,6 +41,20 @@ describe('scelta dei maiali', () => {
     game = pickPig(game, 1);
     expect(game.screen).toBe('race');
     expect(ownersOf(game, 1)).toEqual([0, 1]);
+  });
+
+  it('la skin è del maiale: chi arriva dopo lo trova vestito, e se resta senza padrone torna base', () => {
+    const skins = (game) => game.pigs.map((p) => p.skin);
+    let game = newRace({ playerNames: NAMES, pigCount: 4 });
+    expect(skins(game)).toEqual([null, null, null, null]);
+    game = pickPig(game, 1, 0, 'ninja');
+    game = pickPig(game, 1, 1, 'pirata');
+    expect(skins(game)).toEqual([null, 'ninja', null, null]);
+    expect(skins(pickPig(game, 1, 0, 'ape'))[1]).toBe('ape'); // chi ce l'ha può cambiarla
+    game = pickPig(game, 2, 0);
+    expect(skins(game)[1]).toBe('ninja'); // c'è ancora Bob
+    game = undoPick(game);
+    expect(skins(game)[1]).toBeNull();
   });
 });
 

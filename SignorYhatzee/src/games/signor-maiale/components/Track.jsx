@@ -1,6 +1,7 @@
 import { Fragment } from 'react';
 import { DEATHS } from '../constants';
 import { isAlive, isDying, laneOf, ownersOf, pigOf } from '../utils/engine';
+import Pig from './Pig';
 import Throws from './Throws';
 
 const BADGES = {
@@ -128,7 +129,7 @@ function Runner({ game, pig: i, phase }) {
 
   return (
     <span className={`pig-spot ${playing ? `pig-spot--${type}` : ''}`} data-pig={i} style={style}>
-      <span className={`pig ${motion} ${dead ? '' : looks}`}>{dead ? (DEATHS[pig.death]?.remains ?? '🍖') : '🐖'}</span>
+      <span className={`pig ${motion} ${dead ? '' : looks}`}>{dead ? (DEATHS[pig.death]?.remains ?? '🍖') : <Pig skin={pig.skin} />}</span>
       {effect && <span className={`fx fx--${type}`}>{effect}</span>}
       {playing && type === 'slot' && <SlotMachine win={event.win} />}
       {playing && death && type !== 'nuked' && (

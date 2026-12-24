@@ -136,6 +136,7 @@ it('online la corsa si sente su tutti i telefoni', async () => {
   fireEvent.click(room.boxes[0].querySelector('.panel > .btn-primary'));
   room.settle();
   NAMES.forEach((name, i) => room.tap(name, new RegExp(['Porkasio', 'Usain', 'Lardo', 'Sir', 'Peppa', 'Cotenna', 'Salsiccio', 'Mortadello', 'Umpa'].join('|')), i));
+  NAMES.forEach((name) => room.tap(name, 'Base'));
   const count = (name) => played().filter((n) => n === name).length;
   expect(count('start')).toBe(3);
   room.tap(NAMES[0], /Via!/);

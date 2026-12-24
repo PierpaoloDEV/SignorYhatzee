@@ -84,7 +84,7 @@ export function newRace({ playerNames, pigCount, finish = DEFAULT_FINISH, sober 
     sober, // nessuno beve e nessuno offre
     // doped e avenged: doping e vendetta valgono una volta per corsa
     players: playerNames.map((name) => ({ name, pig: null, doped: false, avenged: false, drunk: 0, given: 0 })),
-    pigs: drawPigs(pigCount, random).map((id) => ({ id, pos: 0, death: null, deathRound: null, state: null, lane: null, mutant: false, zombie: false, star: false, plague: null, cured: false, granny: null })),
+    pigs: drawPigs(pigCount, random).map((id) => ({ id, pos: 0, death: null, deathRound: null, state: null, lane: null, skin: null, mutant: false, zombie: false, star: false, plague: null, cured: false, granny: null })),
     round: 0,
     disaster: null, // catastrofe dell'ultimo giro
     nuked: false, // al massimo un'atomica per corsa
@@ -105,17 +105,31 @@ function drink(game, sips) {
   return { ...game, players: game.players.map((p, i) => ({ ...p, drunk: p.drunk + (sips[i] ?? 0) })) };
 }
 
-// Online ognuno sceglie per sé, e può cambiare idea finché non hanno scelto tutti
-export function pickPig(game, pig, player = pickingPlayer(game)) {
+// Chi arriva su un maiale già scelto da altri lo trova già vestito
+export const isTaken = (game, pig, player) => {
+  const owners = ownersOf(game, pig);
+  return owners.length > 0 && !owners.includes(player);
+};
+
+// I maiali che non ha più nessuno tornano quelli base
+const undressStrays = (game) => ({ ...game, pigs: game.pigs.map((p, i) => (p.skin && isStray(game, i) ? { ...p, skin: null } : p)) });
+
+// Online ognuno sceglie per sé, e può cambiare idea finché non hanno scelto tutti.
+// skin: vedi skins.js, null è il maiale base
+export function pickPig(game, pig, player = pickingPlayer(game), skin = null) {
   if (game.screen !== 'pick' || !game.players[player] || !game.pigs[pig]) return game;
-  const next = { ...game, players: patchAt(game.players, player, { pig }) };
+  const next = undressStrays({
+    ...game,
+    players: patchAt(game.players, player, { pig }),
+    pigs: isTaken(game, pig, player) ? game.pigs : patchAt(game.pigs, pig, { skin }),
+  });
   return pickingPlayer(next) < 0 ? { ...next, screen: 'race' } : next;
 }
 
 export function undoPick(game) {
   const current = pickingPlayer(game);
   if (game.screen !== 'pick' || current < 1) return game;
-  return { ...game, players: patchAt(game.players, current - 1, { pig: null }) };
+  return undressStrays({ ...game, players: patchAt(game.players, current - 1, { pig: null }) });
 }
 
 const isStray = (game, pig) => ownersOf(game, pig).length === 0;
