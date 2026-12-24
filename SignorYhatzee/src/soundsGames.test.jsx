@@ -14,7 +14,7 @@ const EXPECTED = {
   yahtzee: ['dice', 'drink', 'win'],
   drago: ['dice', 'roar', 'trombone', 'drink', 'step', 'finish', 'win'],
   ludo: ['dice', 'step', 'pop', 'finish', 'drink', 'win'],
-  wheel: ['wheel', 'ding'],
+  wheel: ['tick', 'ding', 'yahtzee'],
   maiale: ['oink', 'start', 'gallop', 'squeal', 'trombone', 'drink', 'finish', 'win'],
   quest: ['psst', 'gong', 'yes', 'drink', 'win'],
   personaggio: ['psst', 'yes', 'no', 'drink', 'finish', 'win'],

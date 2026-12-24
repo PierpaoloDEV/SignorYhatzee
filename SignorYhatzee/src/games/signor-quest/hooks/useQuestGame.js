@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { isPresent, useOnline } from '../../../online/context';
 import { useAutosave, useSaved } from '../../../hooks/useAutosave';
+import { useGame } from '../../../hooks/useGame';
 import { uniqueNames } from '../../../utils/players';
 import { useSober } from '../../../utils/sober';
 import { load, save } from '../../../utils/storage';
@@ -14,7 +15,7 @@ export function useQuestGame() {
   const net = useOnline();
   const sober = useSober();
   const readSaved = useSaved('quest');
-  const [game, setGame] = useState(() => ({ ...SETUP, ...engine.upgrade(readSaved()) }));
+  const [game, setGame] = useGame(() => ({ ...SETUP, ...engine.upgrade(readSaved()) }));
   const [customQuests, setCustomQuests] = useState(() => load(CUSTOM) ?? []);
   useAutosave('quest', game, { playing: game.screen !== 'setup' });
 
@@ -25,7 +26,7 @@ export function useQuestGame() {
     if (!isHost || endsAt === null) return undefined;
     const timer = setTimeout(() => setGame(engine.finish), Math.max(0, endsAt - Date.now()));
     return () => clearTimeout(timer);
-  }, [isHost, endsAt]);
+  }, [isHost, endsAt, setGame]);
 
   const changeCustom = (list) => {
     setCustomQuests(list);
@@ -61,9 +62,9 @@ export function useQuestGame() {
     finish: play(engine.finish),
     // Solo online
     reveal: play(engine.reveal),
-    vote: (voter, player, ok) => {
+    vote: (voter, player, ok, text) => {
       const present = game.players.flatMap((p, i) => (isPresent(net, p.name) ? [i] : []));
-      setGame((g) => engine.vote(g, voter, player, ok, present));
+      setGame((g) => engine.vote(g, voter, player, ok, present, text));
     },
     startAccuse: playNow(engine.startAccuse),
     judge: playNow(engine.judge),

@@ -23,7 +23,7 @@ export const forMode = (items, sober) => items.flatMap(({ sober: changes, ...ite
   return [{ ...item, ...(typeof changes === 'string' ? { text: changes } : changes) }];
 });
 
-// Solo per la home: colori spenti e pioggia, vedi [data-sober] in App.css
+// Solo per la home e la lobby online, non nei giochi: colori spenti e pioggia, vedi [data-sober] in App.css
 export function useSoberTheme(sober) {
   useEffect(() => {
     const root = document.documentElement;

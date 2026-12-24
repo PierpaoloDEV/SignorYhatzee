@@ -205,6 +205,18 @@ describe('online', () => {
     expect(g.history[0].guess).toBe('far cantare');
   });
 
+  it('una mossa partita su una missione che intanto è cambiata non vale', () => {
+    const g = start();
+    const [{ text }] = g.players[0].quests;
+    expect(engine.skip(g, 0, 0, 'un\'altra')).toBe(g);
+    expect(engine.reveal(g, 0, 0, 'un\'altra')).toBe(g);
+    const shown = engine.reveal(g, 0, 0, text);
+    expect(shown.trials).toHaveLength(1);
+    expect(engine.vote(shown, 1, 0, false, [0, 1], 'un\'altra')).toBe(shown);
+    expect(engine.vote(shown, 1, 0, true, [0, 1], text).history[0].outcome).toBe('done');
+    expect(engine.skip(g, 0, 0, text).history[0].outcome).toBe('skipped');
+  });
+
   it('la missione mostrata vale a maggioranza dei presenti, in parità vince chi l\'ha fatta', () => {
     const shown = engine.reveal(start(), 0, 2);
     expect(engine.publicGame(shown).trials[0].quest).toEqual(shown.players[0].quests[2]);

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
 import SoundToggle from './components/SoundToggle';
 import { DEATHS } from './games/signor-maiale/constants';
-import { DEATH_SOUNDS, DISASTER_SOUNDS, EVENT_SOUNDS, phaseSounds } from './games/signor-maiale/sounds';
+import { DEATH_SOUNDS, DISASTER_SOUNDS, EVENT_SOUNDS, SLOT_SOUNDS, phaseSounds } from './games/signor-maiale/sounds';
 import { moveSound } from './games/signor-ludo/utils/sounds';
 import { newsSound, popupSound } from './games/signor-quest/sounds';
 import { useSound } from './hooks/useSound';
@@ -99,7 +99,7 @@ describe('accesi o spenti', () => {
 describe('quale suono', () => {
   it('ogni morte e catastrofe di Maiale ha il suo, e tutti esistono', () => {
     expect(DEATHS.filter((d) => !DEATH_SOUNDS[d.scene])).toEqual([]);
-    const all = [DEATH_SOUNDS, EVENT_SOUNDS, DISASTER_SOUNDS].flatMap((map) => Object.values(map)).flatMap(Object.keys);
+    const all = [DEATH_SOUNDS, EVENT_SOUNDS, DISASTER_SOUNDS, SLOT_SOUNDS].flatMap((map) => Object.values(map)).flatMap(Object.keys);
     expect(all.filter((name) => !SOUND_NAMES.includes(name))).toEqual([]);
   });
 
@@ -129,7 +129,7 @@ describe('quale suono', () => {
   });
 });
 
-it('online la corsa si sente su tutti i telefoni, "tocca a te" solo su uno', async () => {
+it('online la corsa si sente su tutti i telefoni', async () => {
   const Game = await gameScreen('maiale', false);
   vi.spyOn(Math, 'random').mockImplementation(fixedRandom(7));
   const room = openTestRoom(Game, NAMES);
@@ -138,14 +138,13 @@ it('online la corsa si sente su tutti i telefoni, "tocca a te" solo su uno', asy
   NAMES.forEach((name, i) => room.tap(name, new RegExp(['Porkasio', 'Usain', 'Lardo', 'Sir', 'Peppa', 'Cotenna', 'Salsiccio', 'Mortadello', 'Umpa'].join('|')), i));
   const count = (name) => played().filter((n) => n === name).length;
   expect(count('start')).toBe(3);
-  expect(count('turn')).toBe(0); // la prima volta c'è la tromba
   room.tap(NAMES[0], /Via!/);
   expect(count('gallop')).toBe(3);
-  for (let i = 0; i < 12 && count('turn') === 0; i++) {
-    act(() => vi.advanceTimersByTime(4000));
-    room.settle();
-    const box = room.boxes.find((b) => b.querySelector('.modal button:not(:disabled)'));
-    if (box) { fireEvent.click(box.querySelector('.modal button:not(:disabled)')); room.settle(); }
-  }
-  expect(count('turn')).toBe(1);
+}, 30_000);
+
+it('online "tocca a te" suona solo sul telefono di chi gioca', async () => {
+  const room = openTestRoom(await gameScreen('drago', false), NAMES);
+  fireEvent.click(room.boxes[0].querySelector('.panel > .btn-primary'));
+  room.settle();
+  expect(played().filter((n) => n === 'turn')).toHaveLength(1);
 }, 30_000);

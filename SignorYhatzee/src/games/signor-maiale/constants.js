@@ -33,11 +33,15 @@ export const DEATHS = [
   { motion: 'side', weapon: '🐺', remains: '🦴', scene: 'wolves', title: 'Sbranato!', text: 'è rimasto indietro coi lupi' },
   { motion: 'side', weapon: '🐉', remains: '🍗', scene: 'dragon', title: 'Incenerito!', text: 'correva troppo per i gusti del drago' },
   { motion: 'drop', weapon: '🧤', remains: '💨', scene: 'snap', title: 'In polvere!', text: 'non si sente tanto bene' },
+  { motion: 'side', weapon: '👵', remains: '🍝', scene: 'cooked', title: 'La nonna!', text: 'finisce nel ragù della domenica. Sei ore a fuoco lento' },
+  { motion: 'rise', weapon: '🦠', remains: '⚰️', scene: 'sick', title: 'Peste suina!', text: 'aveva una brutta cera già da tre giri' },
 ];
 
 // Sparo e catastrofi hanno il loro evento, le altre morti capitano a caso
 const deathIndex = (title) => DEATHS.findIndex((d) => d.title === title);
 export const POLICE_DEATH = deathIndex('Sparato!');
+export const GRANNY_DEATH = deathIndex('La nonna!');
+export const PLAGUE_DEATH = deathIndex('Peste suina!');
 export const DISASTER_DEATHS = {
   nuke: deathIndex('Atomica!'),
   meteor: deathIndex('Meteorite!'),
@@ -45,7 +49,7 @@ export const DISASTER_DEATHS = {
   dragon: deathIndex('Incenerito!'),
   snap: deathIndex('In polvere!'),
 };
-const SPECIAL_DEATHS = [POLICE_DEATH, ...Object.values(DISASTER_DEATHS)];
+const SPECIAL_DEATHS = [POLICE_DEATH, GRANNY_DEATH, PLAGUE_DEATH, ...Object.values(DISASTER_DEATHS)];
 export const RANDOM_DEATHS = DEATHS.map((_, i) => i).filter((i) => !SPECIAL_DEATHS.includes(i));
 
 // Catastrofi rare: prendono il posto di un giro e colpiscono tutta la pista
@@ -60,11 +64,14 @@ const ALL_DISASTERS = {
   tsunami: { icon: '🌊', title: 'Tsunami di birra!', text: 'Tutti i maiali indietro di 3 caselle. E bevono tutti.', sober: { title: 'Tsunami!', text: 'Tutti i maiali indietro di 3 caselle.' } },
   zombie: { icon: '🧟', title: 'Apocalisse zombie!', text: 'Tutti i maiali morti escono dalla tomba e ricominciano a correre.' },
   flip: { icon: '🙃', title: 'Mondo al contrario!', text: 'La classifica si ribalta: il primo è ultimo e l\'ultimo è primo.' },
+  swap: { icon: '🎩', title: 'Scambio di padroni!', text: 'I maiali restano dove sono, ma ora sono di qualcun altro.' },
+  rewind: { icon: '⏰', title: 'Viaggio nel tempo!', text: 'La gara torna a com\'era 3 giri fa, morti compresi. I sorsi bevuti restano bevuti.', sober: { text: 'La gara torna a com\'era 3 giri fa, morti compresi.' } },
 };
 export const disasterOf = (kind, sober) => forMode([ALL_DISASTERS[kind]], sober)[0];
 
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 10;
+export const PAUSE_S = 5; // online, tra un giro e l'altro: il tempo per usare le abilità
 export const DEFAULT_FINISH = 30;
 export const FINISH_OPTS = [
   { v: 15, l: '15 · sprint' },

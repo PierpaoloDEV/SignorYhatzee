@@ -75,7 +75,7 @@
 .lane-ground--dead { background: #4c1717; }
 /* Due maiali nella stessa corsia: più alta, e quella lasciata vuota si stringe */
 .lane-ground--shared { height: 60px; }
-.lane-ground--shared .pig-spot + .pig-spot { top: 26px; }
+.lane-ground--shared .pig-spot ~ .pig-spot, .lane-ground--shared .pig-spot ~ .granny { top: 26px; }
 .lane-ground--shared .pig-spot::after { content: ''; position: absolute; left: 7px; bottom: 1px; width: 16px; height: 3px; border-radius: 2px; background: var(--pig-color); }
 .lane-ground--empty { height: 8px; opacity: .5; }
 
@@ -498,6 +498,162 @@
 .pig--lane { animation: pig-hop 1s ease-in-out; }
 @keyframes pig-hop { from { translate: 0 calc(var(--from) * 70px); } 50% { translate: 0 calc(var(--from) * 35px - 24px); scale: 1.4; rotate: 180deg; } to { translate: 0; rotate: 360deg; } }
 
+/* ── Nonna, peste, slot machine, reincarnazione ──────────── */
+/* La nonna insegue nella stessa corsia, col mattarello */
+.granny {
+  position: absolute;
+  top: 0;
+  left: calc((100% - 30px) * var(--progress));
+  z-index: 1;
+  width: 30px;
+  font-size: 22px;
+  line-height: 34px;
+  text-align: center;
+  transition: left .85s ease-in-out;
+}
+.track--event .granny { transition: none; }
+.granny span { position: relative; display: block; }
+.granny span::after, .fx--cooked::after {
+  content: '';
+  position: absolute;
+  left: 16px;
+  top: 6px;
+  width: 20px;
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #7c2d12 0 4px, #e0b07a 4px 16px, #7c2d12 16px);
+  transform: rotate(-50deg);
+  transform-origin: left center;
+}
+.granny--running span { animation: granny-run .2s ease-in-out infinite alternate; }
+.granny--running span::after { animation: pin-wave .2s ease-in-out infinite alternate; }
+.granny--arriving span { animation: granny-in 1.1s .1s ease-out both; }
+@keyframes granny-run { from { transform: translateY(1px) rotate(-7deg); } to { transform: translateY(-4px) rotate(7deg); } }
+@keyframes granny-in { from { opacity: 0; transform: translateX(-120px); } 40% { opacity: 1; } 70% { transform: translateX(6px); } to { transform: none; } }
+@keyframes pin-wave { from { transform: rotate(-80deg); } to { transform: rotate(-10deg); } }
+.fx--granny { animation-name: fx-heart; }
+.pig--granny { animation: pig-panic .12s 9 .3s alternate; }
+.fx--escaped { animation-name: fx-give-up; }
+@keyframes fx-give-up {
+  0% { opacity: 1; transform: translateX(-28px); }
+  20%, 40% { transform: translateX(-28px) rotate(-14deg); }
+  30%, 50% { transform: translateX(-28px) rotate(14deg); }
+  100% { opacity: 0; transform: translateX(-90px); }
+}
+/* Tre mattarellate, poi in pentola */
+.fx--cooked { z-index: 4; animation: fx-cook 2s both; }
+.fx--cooked::after { animation: pin-hit 2s both; }
+.pig--cooked { transform-origin: bottom; animation: pig-hit .9s .1s both, scene-gone 0s .95s forwards; }
+@keyframes fx-cook {
+  0% { transform: translateX(-34px) scale(1.2); }
+  14% { transform: translate(-24px, -16px) scale(1.5); }
+  46%, 64% { opacity: 1; transform: translate(-24px, -8px) scale(1.5); }
+  100% { opacity: 0; transform: translate(-90px, -4px) scale(1.2); }
+}
+@keyframes pin-hit {
+  0%, 16%, 29%, 40% { transform: rotate(-80deg); }
+  22%, 34%, 46% { transform: rotate(35deg); }
+  60%, 100% { transform: rotate(-50deg); }
+}
+@keyframes pig-hit {
+  0%, 38%, 66% { scale: 1; }
+  46% { scale: 1.3 .7; }
+  74% { scale: 1.5 .45; }
+  100% { scale: 1.7 .2; }
+}
+
+/* Un ronzio di virus intorno al malato */
+.fx--plague::before, .fx--plague::after { content: '🦠'; position: absolute; left: 0; top: 0; font-size: 16px; animation: fx-buzz 1.3s linear both; }
+.fx--plague::after { animation-direction: reverse; font-size: 13px; }
+.fx--plague { animation-name: fx-heart; }
+.pig--plague { animation: pig-chill 1.3s ease-in-out; }
+.pig--ill { filter: sepia(.9) hue-rotate(35deg) saturate(1.8) brightness(.9); }
+.lane-plague { color: #bef264; }
+@keyframes fx-buzz { from { transform: rotate(0deg) translateX(24px) rotate(0deg); } to { transform: rotate(720deg) translateX(24px) rotate(-720deg); } }
+.fx--sick { z-index: 4; animation: fx-sick 2s both; }
+.pig--sick { transform-origin: bottom; animation: pig-ill-end 1.4s both; }
+.scene-hit--sick, .scene-hit--cooked { display: none; }
+@keyframes fx-sick {
+  0% { opacity: 0; transform: scale(.3); }
+  20%, 40% { opacity: 1; transform: translateY(-20px) scale(1); }
+  30% { transform: translateY(-20px) scale(1.3); }
+  60% { opacity: .9; transform: scale(1.7) rotate(120deg); }
+  75%, 100% { opacity: 0; transform: scale(2) rotate(200deg); }
+}
+@keyframes pig-ill-end {
+  0% { filter: sepia(.9) hue-rotate(35deg) saturate(1.8); }
+  12%, 28% { rotate: -10deg; }
+  20%, 36% { rotate: 10deg; }
+  62%, 90% { opacity: 1; rotate: 180deg; translate: 0 2px; filter: sepia(1) hue-rotate(50deg) saturate(3) brightness(.7); }
+  100% { opacity: 0; rotate: 180deg; }
+}
+.fx--cure { animation-name: fx-pour; }
+.pig--cure { animation: pig-blessed 1.3s; }
+
+/* Lo spirito scende e il randagio si illumina */
+.fx--reborn { animation-name: fx-possess; }
+.pig--reborn { animation: pig-blessed 1.3s; }
+@keyframes fx-possess {
+  0% { opacity: 0; transform: translateY(-90px) scale(1.2); }
+  25% { opacity: 1; transform: translate(12px, -56px) scale(1.4); }
+  45% { opacity: 1; transform: translate(-8px, -26px) scale(1.4); }
+  62%, 100% { opacity: 0; transform: scale(.2); }
+}
+@keyframes pig-blessed { 0%, 50% { filter: none; } 62% { scale: 1.5; filter: brightness(1.8) drop-shadow(0 0 10px #fff); } 100% { filter: none; } }
+.fx--swapped { animation-name: fx-drop; }
+.pig--swapped { animation: pig-tipsy .8s .45s ease-in-out; }
+
+/* Tre rulli che si fermano uno dopo l'altro: poi il maiale si muove */
+.slot {
+  position: absolute;
+  bottom: 32px;
+  left: calc((30px - 84px) * var(--progress));
+  z-index: 5;
+  display: flex;
+  gap: 2px;
+  width: 84px;
+  padding: 4px;
+  border: 2px solid var(--gold);
+  border-radius: 8px;
+  background: #7f1d1d;
+  box-shadow: 0 0 14px rgb(var(--gold-rgb) / .7);
+  pointer-events: none;
+  animation: slot-show 2s both;
+}
+.slot i { flex: 1; height: 26px; overflow: hidden; border-radius: 3px; background: #fff; font-style: normal; font-size: 17px; line-height: 26px; }
+.slot b { display: block; animation: slot-spin .6s cubic-bezier(.2, .6, .4, 1.04) both; }
+.slot u { display: block; height: 26px; text-decoration: none; }
+.slot i:nth-child(2) b { animation-duration: .85s; }
+.slot i:nth-child(3) b { animation-duration: 1.1s; }
+.track--event .pig-spot--slot { transition: left .5s 1.2s ease-out; }
+.lane-badge--slot { animation: scene-land .3s 1.15s both; }
+@keyframes slot-show { from { opacity: 0; transform: translateY(12px) scale(.5); } 8%, 88% { opacity: 1; transform: none; } to { opacity: 0; } }
+@keyframes slot-spin { from { transform: translateY(calc(26px - 100%)); } }
+
+/* Il nastro si riavvolge: tutti all'indietro, coi colori di una vecchia pellicola */
+.track--rewind { animation: track-tape 2s both; }
+.track--rewind .pig-spot { transition: left 1.6s .1s cubic-bezier(.6, 0, .3, 1); }
+.track--rewind::after {
+  content: '\25C0\FE0E\25C0\FE0E'; /* due triangoli, non l'emoji */
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: inherit;
+  background: repeating-linear-gradient(rgb(0 0 0 / .35) 0 2px, transparent 2px 5px);
+  color: rgb(255 255 255 / .85);
+  font-size: 4.5rem;
+  letter-spacing: -.1em;
+  text-shadow: 0 0 20px #000;
+  pointer-events: none;
+  animation: tape-blink 2s both;
+}
+.pig--rewind { animation: pig-gallop .13s 13 alternate-reverse; }
+@keyframes track-tape { 0%, 80% { filter: sepia(.8) contrast(1.15); } 10%, 50% { transform: translateX(-2px) skewX(.6deg); } 30%, 70% { transform: translateX(2px) skewX(-.6deg); } 100% { filter: none; } }
+@keyframes tape-blink { 0%, 30%, 60% { opacity: 1; } 15%, 45%, 75% { opacity: .55; } 100% { opacity: 0; } }
+
 /* Birre lanciate: il volo lo calcola Throws.jsx */
 .throws span { position: absolute; left: 0; top: 0; z-index: 3; width: 30px; font-size: 24px; line-height: 34px; text-align: center; opacity: 0; pointer-events: none; }
 
@@ -505,6 +661,8 @@
 .powers { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .power { min-height: 40px; padding: 6px 14px; border: 1px solid var(--pig-color); border-radius: 20px; background: var(--surface); font-size: .9rem; font-weight: 700; }
 .power:disabled { opacity: .35; }
+.power--cure { border-color: #bef264; color: #bef264; animation: cure-call 1.2s ease-in-out infinite alternate; }
+@keyframes cure-call { to { box-shadow: 0 0 12px rgb(190 242 100 / .7); } }
 /* Sempre a portata di pollice, anche con tanti maiali e giocatori */
 .race-btn { max-width: 340px; position: sticky; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 1; }
 .race-btn:disabled { opacity: 1; filter: brightness(.55); }
@@ -642,6 +800,77 @@
 .disaster--tornado i:nth-child(3) { top: 65%; animation-duration: .5s; animation-delay: -.2s; }
 @keyframes tornado-sweep { from { transform: translateX(-100vw); } 35% { transform: translateX(-12vw) rotate(8deg); } 65% { transform: translateX(12vw) rotate(-8deg); } to { transform: translateX(100vw); } }
 @keyframes orbit { from { transform: translateX(-90px) scale(.8); } 25% { transform: scale(1.4) rotate(90deg); } 50% { transform: translateX(50px) scale(.8) rotate(180deg); } 75% { transform: scale(.4) rotate(270deg); } to { transform: translateX(-90px) scale(.8) rotate(360deg); } }
+
+/* Scambio di padroni: il maiale sta sotto un cappello, poi si mischia */
+.disaster-hats { width: 320px; height: 130px; font-size: 5.6rem; line-height: 130px; }
+.disaster-hats b, .disaster-hats i { position: absolute; left: 105px; top: 0; width: 110px; text-align: center; }
+.disaster-hats i { top: 14px; font-size: 3.6rem; animation: hat-pig 2.4s both; }
+.disaster-hats b { animation: 2.4s ease-in-out both; }
+.disaster-hats b:nth-of-type(1) { animation-name: hat-a; }
+.disaster-hats b:nth-of-type(2) { animation-name: hat-b; }
+.disaster-hats b:nth-of-type(3) { animation-name: hat-c; }
+@keyframes hat-pig { 0%, 19% { opacity: 1; transform: none; } 20%, 66% { opacity: 0; transform: none; } 67%, 100% { opacity: 1; transform: translateX(105px); } }
+@keyframes hat-a {
+  0%, 10% { transform: translate(-105px, -70px); }
+  19%, 24% { transform: translate(-105px, 0); }
+  29% { transform: translate(-52px, 22px) scale(1.12); }
+  34%, 44% { transform: none; }
+  49% { transform: translate(-52px, -18px) scale(.9); }
+  54%, 68% { transform: translate(-105px, 0); }
+  77%, 100% { transform: translate(-105px, -70px); }
+}
+@keyframes hat-b {
+  0%, 10% { transform: translate(0, -70px); }
+  19%, 24% { transform: none; }
+  29% { transform: translate(-52px, -18px) scale(.9); }
+  34%, 44% { transform: translate(-105px, 0); }
+  49% { transform: translate(-52px, 22px) scale(1.12); }
+  54% { transform: none; }
+  60% { transform: translate(52px, 22px) scale(1.12); }
+  65%, 68% { transform: translate(105px, 0); }
+  77%, 100% { transform: translate(105px, -70px); }
+}
+@keyframes hat-c {
+  0%, 10% { transform: translate(105px, -70px); }
+  19%, 54% { transform: translate(105px, 0); }
+  60% { transform: translate(52px, -18px) scale(.9); }
+  65%, 68% { transform: none; }
+  77%, 100% { transform: translate(0, -70px); }
+}
+
+/* Viaggio nel tempo, 3,4 s: l'orologio gira al contrario, a 1,2 s il fulmine,
+   l'auto passa lasciando le scie di fuoco, a 2 s il lampo e il conto dei giri, sopra a tutto */
+.disaster--rewind { --wait: 1s; background-image: linear-gradient(rgb(30 27 75 / .85), rgb(88 28 135 / .55)); }
+.disaster--rewind .disaster-flash { animation-delay: 1.95s; }
+.disaster-clock {
+  width: 190px;
+  height: 190px;
+  border: 10px solid #92602c;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, #78350f 0 5px, transparent 6px),
+    radial-gradient(circle closest-side, #fef3c7 0 78%, transparent 79%),
+    repeating-conic-gradient(from -2deg, #451a03 0 4deg, #fef3c7 4deg 30deg);
+  box-shadow: 0 0 50px rgb(251 191 36 / .5);
+  animation: clock-show 2.1s both;
+}
+.disaster-clock i { left: calc(50% - 3px); bottom: 50%; width: 6px; height: 66px; border-radius: 3px; background: #1c1917; transform-origin: bottom; animation: hand-back 2s cubic-bezier(.7, 0, 1, 1) both; }
+.disaster-clock i:nth-child(2) { height: 44px; --turns: -540deg; }
+.disaster-bolt { margin-top: -250px; font-size: 8rem; line-height: 1; opacity: 0; animation: clock-bolt .5s 1.2s; }
+.disaster-car { top: calc(50% + 90px); left: 0; font-size: 5rem; line-height: 1; animation: car-back .75s 1.3s ease-in both; }
+.disaster-tracks { top: calc(50% + 130px); left: 0; right: 0; overflow: hidden; font-size: 2rem; line-height: 1.2; white-space: nowrap; animation: tracks-burn 2s 1.35s both; }
+.disaster-counter { width: 230px; height: 74px; border: 3px solid #57534e; border-radius: 10px; background: #0c0a09; z-index: 3; animation: counter-show 1s 1.95s both; }
+.disaster-counter b { position: absolute; inset: 0; opacity: 0; color: #f87171; font: 700 2.2rem/68px 'Courier New', monospace; text-align: center; text-shadow: 0 0 12px #ef4444; animation: counter-tick .3s 2s; }
+.disaster-counter b:nth-child(2) { animation-delay: 2.3s; }
+.disaster-counter b:nth-child(3) { animation: counter-last .1s 2.6s both; }
+@keyframes clock-show { from { opacity: 0; transform: scale(.3); } 14%, 92% { opacity: 1; transform: none; } 60% { transform: rotate(-3deg); } 66% { transform: rotate(4deg) scale(1.08); } to { opacity: 0; transform: scale(1.6); } }
+@keyframes hand-back { to { transform: rotate(var(--turns, -2160deg)); } }
+@keyframes clock-bolt { 0%, 40%, 80% { opacity: 1; } 20%, 60%, 100% { opacity: 0; } }
+@keyframes car-back { from { transform: translateX(110vw) scale(1.3); } to { transform: translateX(-60vw) scale(1.3); } }
+@keyframes tracks-burn { from { clip-path: inset(-10px 0 -10px 100%); } 32% { clip-path: inset(-10px 0 -10px 0); transform: scaleY(1.2); } 50% { transform: scaleY(.8); } 65% { transform: scaleY(1.2); } 80% { opacity: 1; } to { opacity: 0; clip-path: inset(-10px 0 -10px 0); } }
+@keyframes counter-show { from { opacity: 0; transform: scale(.6); } 15%, 100% { opacity: 1; transform: none; } }
+@keyframes counter-tick { 0%, 99% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes counter-last { to { opacity: 1; } }
 
 .disaster-hole {
   width: 230px;

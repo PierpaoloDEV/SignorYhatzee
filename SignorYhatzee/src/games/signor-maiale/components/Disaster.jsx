@@ -25,6 +25,19 @@ const SCENES = {
   tornado: <span className="disaster-icon">🌪️<i>🐖</i><i>🐖</i><i>🐖</i></span>,
   blackhole: <span className="disaster-hole"><i>🐖</i><i>🐖</i><i>🐖</i></span>,
   tsunami: <span className="disaster-wave">🌊🍺🌊🐖🌊🍺🌊</span>,
+  // Il gioco delle tre carte, coi cappelli
+  swap: <span className="disaster-hats"><i>🐖</i><b>🎩</b><b>🎩</b><b>🎩</b></span>,
+  // L'orologio torna indietro, il fulmine lo colpisce e l'auto parte lasciando le scie di fuoco
+  rewind: (
+    <>
+      <span className="disaster-clock"><i /><i /></span>
+      <span className="disaster-bolt">⚡</span>
+      <span className="disaster-tracks">🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥</span>
+      <span className="disaster-car">🚗</span>
+      <span className="disaster-counter"><b>−1 giro</b><b>−2 giri</b><b>−3 giri</b></span>
+      <span className="disaster-flash" />
+    </>
+  ),
 };
 const SOBER_SCENES = { tsunami: <span className="disaster-wave">🌊🌊🌊🐖🌊🌊🌊</span> };
 

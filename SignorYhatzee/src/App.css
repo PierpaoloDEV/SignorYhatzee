@@ -437,7 +437,7 @@ select.text-input option { background: var(--surface); }
 [aria-checked="true"] > .sober-knob { background: var(--accent); }
 [aria-checked="true"] > .sober-knob::before { transform: translateX(16px); }
 
-/* Solo la home: tutto spento, stesso grigio per ogni gioco, e fuori piove */
+/* Solo la home e la lobby online: tutto spento, stesso grigio per ogni gioco, e fuori piove */
 [data-sober] {
   --bg:         #08090c;
   --surface:    #14161b;
@@ -454,7 +454,7 @@ select.text-input option { background: var(--surface); }
 }
 [data-sober], [data-sober] [data-game] { --accent: #8390a5; --accent2: #3a4250; --accent-rgb: 131 144 165; }
 [data-sober] .btn-primary { background: var(--accent2); box-shadow: none; }
-[data-sober] .game-card-emoji { filter: grayscale(1); rotate: 14deg; }
+[data-sober] :is(.game-card-emoji, .room-game-icon) { filter: grayscale(1); rotate: 14deg; }
 
 [data-sober] body::before {
   content: '';

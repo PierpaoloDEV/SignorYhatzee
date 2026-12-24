@@ -16,28 +16,33 @@ Stato: **sviluppato** in `src/games/signor-maiale`, con vendetta e doping.
 
 ## Eventi
 
-A ogni giro ogni maiale ha il 45% di probabilità di un evento:
+A ogni giro ogni maiale ha il 45% di probabilità di un evento. Il peso dice
+quanto capita ognuno rispetto agli altri (`EVENTS` in `utils/engine.js`):
 
-| Evento | Quota | Effetto |
+| Evento | Peso | Effetto |
 |---|---|---|
-| 🔀 Cambio di corsia | 4% | Va nella corsia di un altro e ne condivide gli eventi, morte compresa |
-| 🍺 Bevi tu | 13% | Beve 1 sorso chi lo ha scelto |
-| 👉 Offri tu | 11% | Chi lo ha scelto fa bere 1 sorso a un altro |
-| 💀 Morte | 10% | Il maiale muore e chi lo ha scelto perde |
-| 💨 Turbo | 6% | Avanza di altre 2 caselle |
-| 🍌 Scivolone | 6% | Torna indietro di 2 caselle |
-| 🧨 Petardo | 7% | Vola avanti di 4, ma chi lo ha scelto beve 1 sorso |
-| 🚓 Polizia | 6% | Fermo un giro, poi rilasciato o (1 su 3) ucciso |
-| 💩 Puzza | 5% | Scatta di 1, chi è entro 2 caselle arretra di 2 |
-| 🚬 Canna | 5% | Fermo un giro, poi fame chimica: 2 caselle in più |
-| 🍄 Fungo | 5% | Si sposta a caso, da 3 caselle indietro a 3 avanti |
-| 🥊 Rissa | 5% | Chi vince avanza di 1, chi perde arretra di 3 e beve |
-| 🛸 UFO | 4% | Riappare a caso, al massimo a un terzo della pista da dov'era |
-| 🌀 Portale | 3% | Si scambia di posto con un altro |
-| 🧲 Calamita | 3% | Raggiunge chi ha davanti; se è primo avanza di 2 |
-| 💘 Amore | 3% | Beve 1 sorso chi ha scelto uno dei due innamorati |
-| 🥂 Brindisi | 2,5% | Beve 1 sorso chi ha il maiale ancora vivo |
-| ⭐ Stella | 1,5% | Il maiale non può più morire |
+| 🔀 Cambio di corsia | 40 | Va nella corsia di un altro e ne condivide gli eventi, morte compresa |
+| 🍺 Bevi tu | 130 | Beve 1 sorso chi lo ha scelto |
+| 👉 Offri tu | 110 | Chi lo ha scelto fa bere 1 sorso a un altro |
+| 💀 Morte | 100 | Il maiale muore e chi lo ha scelto perde |
+| 💨 Turbo | 60 | Avanza di altre 2 caselle |
+| 🍌 Scivolone | 60 | Torna indietro di 2 caselle |
+| 🧨 Petardo | 70 | Vola avanti di 4, ma chi lo ha scelto beve 1 sorso |
+| 🚓 Polizia | 60 | Fermo un giro, poi rilasciato o (1 su 3) ucciso |
+| 💩 Puzza | 50 | Scatta di 1, chi è entro 2 caselle arretra di 2 |
+| 🚬 Canna | 50 | Fermo un giro, poi fame chimica: 2 caselle in più |
+| 🍄 Fungo | 50 | Si sposta a caso, da 3 caselle indietro a 3 avanti |
+| 🥊 Rissa | 50 | Chi vince avanza di 1, chi perde arretra di 3 e beve |
+| 🛸 UFO | 40 | Riappare a caso, al massimo a un terzo della pista da dov'era |
+| 🌀 Portale | 30 | Si scambia di posto con un altro |
+| 🧲 Calamita | 30 | Raggiunge chi ha davanti; se è primo avanza di 2 |
+| 💘 Amore | 30 | Beve 1 sorso chi ha scelto uno dei due innamorati |
+| 🥂 Brindisi | 25 | Beve 1 sorso chi ha il maiale ancora vivo |
+| ⭐ Stella | 15 | Il maiale non può più morire |
+| 👵 Nonna | 45 | Parte 3 caselle dietro e insegue per 3 giri, da 2 a 4 caselle alla volta. Se raggiunge il maiale lo cucina; UFO e portale la seminano |
+| 🦠 Peste suina | 35 | 1 casella in meno a giro, 1 volta su 3 contagia chi è entro 1 casella, dopo 3 giri uccide. Chi ha scelto il maiale lo cura con 2 sorsi (da astemi 2 caselle), e non la prende più |
+| 🎰 Slot machine | 45 | 6 avanti, 6 indietro o 1 sorso per tutti |
+| 👻 Reincarnazione | 260 | Solo ai randagi, quando qualcuno ha perso il maiale: il randagio diventa suo |
 
 Dal terzo giro, il 10% dei giri è una **catastrofe** al posto della corsa. Sale
 al 30% quando più di metà dei maiali vivi ha superato metà pista; appena ne
@@ -55,6 +60,8 @@ capita una così si torna al 10% fino alla fine:
 | 🌊 Tsunami di birra | Tutti indietro di 3 e bevono tutti 1 sorso |
 | 🧟 Zombie | Tutti i maiali morti tornano in corsa, da dove erano rimasti |
 | 🙃 Mondo al contrario | Il primo diventa ultimo e l'ultimo primo |
+| 🎩 Scambio di padroni | Chi ha il maiale vivo si ritrova con quello di un altro |
+| ⏰ Viaggio nel tempo | Posizioni, morti e padroni tornano a 3 giri prima, i sorsi no. Una volta per corsa |
 
 - Nelle catastrofi si salva sempre almeno un maiale; quelli con la stella non
   muoiono mai.
@@ -73,7 +80,8 @@ capita una così si torna al 10% fino alla fine:
 ## Morti violente (da cartone animato)
 
 Tritacarne · pianoforte · trattore · fulmine · alieni · mina · macellaio ·
-griglia · T-Rex · squalo · gabinetto · missile, più lo sparo della polizia.
+griglia · T-Rex · squalo · gabinetto · missile, più lo sparo della polizia, la
+nonna e la peste.
 Ognuna ha la sua scena sulla pista (il T-Rex gli corre incontro, il trattore fa
 andata e ritorno...), poi la finestra. Sulla pista resta quel che avanza: salsicce, pancetta o bistecca.
 
@@ -87,6 +95,11 @@ Salsiccio · Cotenna Turner · Mortadello · Umpa
 Se ne corrono meno di 9, vengono estratti a caso a ogni corsa
 
 ## Numeri della simulazione (8.000 corse per caso)
+
+Misurati prima di nonna, peste, slot machine, reincarnazione, scambio di padroni
+e viaggio nel tempo. Con quelli, 6 maiali, 4 giocatori e 30 caselle (2.500 corse):
+15,4 giri, 3,9 morti, nonna nel 49% delle corse (ne prende il 46%), peste nel 47%,
+slot machine nel 59%, reincarnazione nel 35%.
 
 Gara da 30 caselle, un giocatore per maiale, senza contare i poteri:
 

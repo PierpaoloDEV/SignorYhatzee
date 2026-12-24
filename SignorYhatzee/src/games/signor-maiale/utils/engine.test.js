@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_FINISH as FINISH, DISASTER_DEATHS, FINISH_OPTS, PIGS, POLICE_DEATH } from '../constants';
+import { DEFAULT_FINISH as FINISH, DISASTER_DEATHS, FINISH_OPTS, GRANNY_DEATH, PIGS, PLAGUE_DEATH, POLICE_DEATH } from '../constants';
 import {
-  avenge, canAvenge, canDope, closePopup, dope, giveSip, isAlive, newRace, ownersOf, pickPig, playRound, ranking, runDisaster, runRound, ufoRange,
+  EVENTS, avenge, canAvenge, canCure, canDope, closePopup, cure, dope, giveSip, isAlive, newRace, ownersOf, pickPig, playRound, ranking, runDisaster, runRound, ufoRange,
   undoPick,
 } from './engine';
 
@@ -11,6 +11,13 @@ const start = (picks = [0, 1, 2], pigCount = 4) =>
 // Valori "casuali" in ordine: per ogni maiale vivo passo, evento sì/no, quale (e che morte)
 const seq = (...values) => () => values.shift() ?? 0.99;
 const QUIET = [0, 0.99]; // avanza di 1, nessun evento
+// Il valore che fa uscire quell'evento
+const roll = (type, skip = ['reborn']) => {
+  const options = Object.entries(EVENTS).filter(([t]) => !skip.includes(t));
+  const total = options.reduce((sum, [, weight]) => sum + weight, 0);
+  const before = options.slice(0, options.findIndex(([t]) => t === type)).reduce((sum, [, weight]) => sum + weight, 0);
+  return (before + EVENTS[type] / 2) / total;
+};
 const put = (game, pig, patch) => ({ ...game, pigs: game.pigs.map((p, i) => (i === pig ? { ...p, ...patch } : p)) });
 const drunk = (game) => game.players.map((p) => p.drunk);
 
@@ -67,7 +74,7 @@ describe('giro', () => {
   });
 
   it('un randagio non beve e non offre', () => {
-    const game = runRound(start([0, 1]), seq(...QUIET, ...QUIET, 0, 0, 0.2, 0, 0, 0.35));
+    const game = runRound(start([0, 1]), seq(...QUIET, ...QUIET, 0, 0, roll('drink'), 0, 0, roll('give')));
     expect(drunk(game)).toEqual([0, 0]);
     expect(game.log).toEqual([]);
     expect(game.queue).toEqual([]);
@@ -81,7 +88,7 @@ describe('giro', () => {
   });
 
   it('non si va avanti con una finestra aperta', () => {
-    const game = runRound(start(), seq(0, 0, 0.35, ...QUIET, ...QUIET, ...QUIET));
+    const game = runRound(start(), seq(0, 0, roll('give'), ...QUIET, ...QUIET, ...QUIET));
     expect(game.queue).toEqual([{ type: 'give', from: 0, left: 1 }]);
     expect(runRound(game)).toBe(game);
     expect(closePopup(game)).toBe(game);
@@ -95,14 +102,14 @@ describe('follia', () => {
   const later = () => ({ ...start(), round: 5 });
 
   it('il petardo fa volare avanti di 4 e bere', () => {
-    const game = runRound(later(), seq(0, 0, 0.6, ...quiet3));
+    const game = runRound(later(), seq(0, 0, roll('bomb'), ...quiet3));
     expect(game.pigs[0].pos).toBe(5);
     expect(game.runPos[0]).toBe(1);
     expect(drunk(game)).toEqual([1, 0, 0]);
   });
 
   it('la polizia ferma un giro, poi rilascia o spara', () => {
-    const arrested = runRound(later(), seq(0, 0, 0.65, ...quiet3));
+    const arrested = runRound(later(), seq(0, 0, roll('police'), ...quiet3));
     expect(arrested.pigs[0].state).toBe('police');
     const free = runRound(arrested, seq(0.5, ...quiet3));
     expect(free.pigs[0]).toMatchObject({ pos: 1, state: null, death: null });
@@ -119,7 +126,7 @@ describe('follia', () => {
   });
 
   it('la canna ferma un giro, poi la fame chimica dà 2 caselle in più', () => {
-    let game = runRound(later(), seq(0, 0, 0.72, ...quiet3));
+    let game = runRound(later(), seq(0, 0, roll('joint'), ...quiet3));
     game = runRound(game, seq(...quiet3));
     expect(game.pigs[0].pos).toBe(1);
     game = runRound(game, seq(0, ...quiet3));
@@ -128,10 +135,10 @@ describe('follia', () => {
 
   it('il portale scambia due maiali, l\'amore fa bere entrambi', () => {
     const game = put(later(), 1, { pos: 9 });
-    const swapped = runRound(game, seq(0, 0, 0.92, ...quiet3, 0));
+    const swapped = runRound(game, seq(0, 0, roll('portal'), ...quiet3, 0));
     expect(swapped.pigs.map((p) => p.pos)).toEqual([10, 1, 1, 1]);
     expect(swapped.runPos).toEqual([1, 10, 1, 1]);
-    expect(drunk(runRound(game, seq(0, 0, 0.95, ...quiet3, 0)))).toEqual([1, 1, 0]);
+    expect(drunk(runRound(game, seq(0, 0, roll('love'), ...quiet3, 0)))).toEqual([1, 1, 0]);
   });
 });
 
@@ -139,30 +146,30 @@ describe('altri eventi', () => {
   const quiet3 = [...QUIET, ...QUIET, ...QUIET];
 
   it('nella rissa chi perde arretra e beve', () => {
-    const game = runRound(put(start(), 1, { pos: 9 }), seq(0, 0, 0.85, ...quiet3, 0, 0));
+    const game = runRound(put(start(), 1, { pos: 9 }), seq(0, 0, roll('fight'), ...quiet3, 0, 0));
     expect(game.pigs.map((p) => p.pos)).toEqual([2, 7, 1, 1]);
     expect(drunk(game)).toEqual([0, 1, 0]);
   });
 
   it('al brindisi beve chi ha il maiale vivo', () => {
     const game = put(start(), 1, { death: 0, deathRound: 3 });
-    expect(drunk(runRound(game, seq(0, 0, 0.97, ...QUIET, ...QUIET)))).toEqual([1, 0, 1]);
+    expect(drunk(runRound(game, seq(0, 0, roll('toast'), ...QUIET, ...QUIET)))).toEqual([1, 0, 1]);
   });
 
   it('la puzza fa arretrare chi è vicino', () => {
-    const game = runRound(put(put(put(start(), 0, { pos: 5 }), 1, { pos: 6 }), 2, { pos: 12 }), seq(0, 0, 0.52, ...quiet3));
+    const game = runRound(put(put(put(start(), 0, { pos: 5 }), 1, { pos: 6 }), 2, { pos: 12 }), seq(0, 0, roll('fart'), ...quiet3));
     expect(game.pigs.map((p) => p.pos)).toEqual([7, 5, 13, 1]);
   });
 
   it('la calamita porta da chi è davanti, e il primo ha un turbo', () => {
     const game = put(put(start(), 1, { pos: 9 }), 2, { pos: 14 });
-    expect(runRound(game, seq(0, 0, 0.7, ...quiet3)).pigs[0].pos).toBe(10);
-    expect(runRound(game, seq(...QUIET, ...QUIET, 0, 0, 0.7, ...QUIET)).pigs[2].pos).toBe(17);
+    expect(runRound(game, seq(0, 0, roll('magnet'), ...quiet3)).pigs[0].pos).toBe(10);
+    expect(runRound(game, seq(...QUIET, ...QUIET, 0, 0, roll('magnet'), ...QUIET)).pigs[2].pos).toBe(17);
   });
 
   it("l'UFO sposta al massimo di un terzo della pista", () => {
     expect([15, 20, 30, 50].map(ufoRange)).toEqual([5, 7, 10, 17]);
-    const jump = (far, back) => runRound(put(start(), 0, { pos: 14 }), seq(0, 0, 0.88, far, back, ...quiet3)).pigs[0].pos;
+    const jump = (far, back) => runRound(put(start(), 0, { pos: 14 }), seq(0, 0, roll('ufo'), far, back, ...quiet3)).pigs[0].pos;
     expect([jump(0.99, 0.9), jump(0.99, 0), jump(0, 0.9)]).toEqual([25, 5, 16]);
   });
 
@@ -171,17 +178,17 @@ describe('altri eventi', () => {
     const quiet2 = [...QUIET, ...QUIET];
 
     it('finisce nella corsia di un altro', () => {
-      const game = runRound(start(), seq(0, 0, 0.12, ...quiet3, 0));
+      const game = runRound(start(), seq(0, 0, roll('lane'), ...quiet3, 0));
       expect(game.pigs[0].lane).toBe(1);
       expect(game.log).toEqual([{ pig: 0, type: 'lane' }]);
     });
 
     it("all'ospite capita quello che capita al padrone di casa", () => {
-      const slip = runRound(guest(), seq(0, 0, 0.45, 0, ...quiet2));
+      const slip = runRound(guest(), seq(0, 0, roll('slip'), 0, ...quiet2));
       expect(slip.pigs.map((p) => p.pos)).toEqual([4, 7, 1, 1]);
-      const beer = runRound(guest(), seq(0, 0, 0.2, 0, ...quiet2));
+      const beer = runRound(guest(), seq(0, 0, roll('drink'), 0, ...quiet2));
       expect(drunk(beer)).toEqual([1, 1, 0]);
-      const toast = runRound(guest(), seq(0, 0, 0.97, 0, ...quiet2));
+      const toast = runRound(guest(), seq(0, 0, roll('toast'), 0, ...quiet2));
       expect(drunk(toast)).toEqual([1, 1, 1]);
     });
 
@@ -194,7 +201,7 @@ describe('altri eventi', () => {
     });
 
     it('fermati insieme, ripartono insieme', () => {
-      const stopped = runRound(guest(), seq(0, 0, 0.65, 0, ...quiet2));
+      const stopped = runRound(guest(), seq(0, 0, roll('police'), 0, ...quiet2));
       expect(stopped.pigs[1].state).toBe('police');
       const free = runRound(stopped, seq(...quiet2));
       expect(free.pigs[1]).toMatchObject({ state: null, pos: stopped.pigs[1].pos });
@@ -203,7 +210,7 @@ describe('altri eventi', () => {
 
     it("con l'UFO condiviso non si taglia il traguardo", () => {
       const game = put(guest(), 1, { pos: 26 });
-      const next = runRound(game, seq(0, 0, 0.88, 0.99, 0.9, 0, ...quiet2));
+      const next = runRound(game, seq(0, 0, roll('ufo'), 0.99, 0.9, 0, ...quiet2));
       expect(next.pigs[0].pos).toBe(16);
       expect(next.pigs[1].pos).toBe(29);
       expect(next.winners).toEqual([]);
@@ -211,7 +218,7 @@ describe('altri eventi', () => {
 
     it('morto il padrone di casa, torna ad avere i suoi eventi', () => {
       const game = put(guest(), 0, { death: 1, deathRound: 3 });
-      expect(runRound(game, seq(0, 0, 0.45, ...quiet2)).pigs[1].pos).toBe(7);
+      expect(runRound(game, seq(0, 0, roll('slip'), ...quiet2)).pigs[1].pos).toBe(7);
     });
   });
 
@@ -219,6 +226,150 @@ describe('altri eventi', () => {
     const game = put({ ...start(), round: 5 }, 0, { star: true });
     expect(isAlive(runRound(game, seq(0, 0, 0, ...quiet3)).pigs[0])).toBe(true);
     expect(isAlive(runDisaster(game, 'nuke', () => 0).pigs[0])).toBe(true);
+  });
+});
+
+describe('nonna, peste, slot machine e reincarnazione', () => {
+  const quiet3 = [...QUIET, ...QUIET, ...QUIET];
+  const later = () => ({ ...put(start(), 0, { pos: 10 }), round: 5 });
+  const chased = (pos, left = 3, pig = {}) => put(later(), 0, { granny: { pos, left }, ...pig });
+  const sick = (plague, pig = {}) => put(later(), 0, { plague, ...pig });
+
+  it('la nonna parte 3 caselle indietro, e se lo raggiunge finisce nel ragù', () => {
+    const game = runRound(later(), seq(0, 0, roll('granny'), ...quiet3));
+    expect(game.pigs[0].granny).toEqual({ pos: 8, left: 3 });
+    const caught = runRound(game, seq(0, 0.99, ...quiet3));
+    expect(caught.pigs[0]).toMatchObject({ pos: 12, death: GRANNY_DEATH });
+    expect(caught.queue[0]).toEqual({ type: 'death', pig: 0 });
+    expect(game.pigs[0].granny.pos).toBe(8); // il giro prima non cambia
+  });
+
+  it('dopo tre giri a vuoto la nonna molla', () => {
+    const game = runRound(chased(5, 1), seq(0.99, 0, ...quiet3));
+    expect(game.pigs[0].granny.lost).toBe(true);
+    expect(game.log).toEqual([{ pig: 0, type: 'escaped' }]);
+    expect(runRound(game, seq(...QUIET, ...quiet3)).pigs[0].granny).toBe(null);
+  });
+
+  it('il doping aiuta a scappare, con UFO e portale la nonna perde le tracce', () => {
+    const doped = dope(chased(9), 0);
+    expect(isAlive(runRound(doped, seq(0, 0.5, 0.99, ...quiet3)).pigs[0])).toBe(true);
+    expect(isAlive(runRound(chased(9), seq(0, 0.5, ...quiet3)).pigs[0])).toBe(false);
+    expect(runRound(chased(0), seq(0, 0, 0, roll('ufo'), ...quiet3)).pigs[0].granny.lost).toBe(true);
+  });
+
+  it('chi è fermo dalla polizia lo prende la nonna', () => {
+    const game = runRound(chased(8, 3, { state: 'police' }), seq(0, ...quiet3));
+    expect(game.pigs[0]).toMatchObject({ death: GRANNY_DEATH, state: null });
+    expect(game.log).toHaveLength(1);
+  });
+
+  it('la nonna non cucina chi ha la stella, né l\'ultimo vivo, e nelle catastrofi gli sta dietro', () => {
+    expect(isAlive(runRound(chased(10, 3, { star: true }), seq(0, 0.99, ...quiet3)).pigs[0])).toBe(true);
+    let alone = chased(10);
+    for (const i of [1, 2, 3]) alone = put(alone, i, { death: 0, deathRound: 4 });
+    expect(isAlive(runRound(alone, seq(0, 0.99)).pigs[0])).toBe(true);
+    expect(runDisaster(chased(8), 'tsunami').pigs[0]).toMatchObject({ pos: 7, granny: { pos: 5 } });
+  });
+
+  it('con la peste si corre di meno e dopo tre giri si muore', () => {
+    let game = runRound(later(), seq(0, 0, roll('plague'), ...quiet3));
+    expect(game.pigs[0]).toMatchObject({ pos: 11, plague: 3 });
+    for (const left of [2, 1]) {
+      game = runRound(game, seq(0.5, 0.99, ...quiet3));
+      expect(game.pigs[0].plague).toBe(left);
+    }
+    expect(game.pigs[0].pos).toBe(13);
+    expect(runRound(game, seq(0.5, ...quiet3)).pigs[0]).toMatchObject({ death: PLAGUE_DEATH, plague: null });
+  });
+
+  it('la peste passa a chi è entro 1 casella, ma non a chi è guarito o immortale', () => {
+    const near = (pig = {}) => put(sick(2), 1, { pos: 10, ...pig });
+    const after = (game, chance) => runRound(game, seq(0.5, 0.99, ...quiet3, chance)).pigs.map((p) => p.plague ?? null);
+    expect(after(near(), 0.1)).toEqual([1, 3, null, null]);
+    expect(after(near(), 0.9)).toEqual([1, null, null, null]);
+    expect(after(near({ cured: true }), 0.1)).toEqual([1, null, null, null]);
+    expect(after(near({ star: true }), 0.1)).toEqual([1, null, null, null]);
+  });
+
+  it('la cura costa 2 sorsi, e da astemi 2 caselle', () => {
+    expect(canCure(later(), 0)).toBe(false);
+    const healed = cure(sick(1), 0);
+    expect(healed.pigs[0]).toMatchObject({ pos: 10, plague: null, cured: true });
+    expect(drunk(healed)).toEqual([2, 0, 0]);
+    expect(canCure(healed, 0)).toBe(false);
+    expect(canCure(sick(1), 1)).toBe(false);
+    const sober = cure({ ...sick(1), sober: true }, 0);
+    expect(sober.pigs[0].pos).toBe(8);
+    expect(drunk(sober)).toEqual([0, 0, 0]);
+  });
+
+  it('slot machine: 6 avanti, 6 indietro o un sorso per tutti', () => {
+    const spin = (game, value) => runRound(game, seq(0, 0, roll('slot'), value, ...quiet3));
+    expect(spin(later(), 0).pigs[0].pos).toBe(17);
+    expect(spin(later(), 0.5).pigs[0].pos).toBe(5);
+    expect(drunk(spin(later(), 0.9))).toEqual([1, 1, 1]);
+    expect(spin(later(), 0.9).log).toEqual([{ pig: 0, type: 'slot', win: 'beer' }]);
+    expect(spin({ ...later(), sober: true }, 0.9).pigs[0].pos).toBe(5);
+  });
+
+  it('con la reincarnazione un randagio passa a chi ha perso il maiale', () => {
+    const game = put(later(), 0, { death: 0, deathRound: 4 });
+    const reborn = runRound(game, seq(...QUIET, ...QUIET, 0, 0, roll('reborn', []), 0));
+    expect(reborn.players.map((p) => p.pig)).toEqual([3, 1, 2]);
+    expect(reborn.queue).toEqual([{ type: 'reborn', pig: 3, player: 0 }]);
+    expect(canAvenge(closePopup(reborn), 0)).toBe(false);
+    // Se tutti hanno il maiale vivo, a un randagio non capita
+    expect(runRound(later(), seq(...quiet3, 0, 0, 0.999)).log.map((l) => l.type)).not.toContain('reborn');
+  });
+
+  it("l'ospite condivide peste, nonna e slot machine", () => {
+    const guest = put(put(later(), 1, { pos: 8, lane: 0 }), 2, { pos: 20 });
+    const after = (type, ...more) => runRound(guest, seq(0, 0, roll(type), ...more, 0, ...QUIET, ...QUIET)).pigs[1];
+    expect(after('plague').plague).toBe(3);
+    expect(after('granny').granny).toEqual({ pos: 6, left: 3 });
+    expect(after('slot', 0).pos).toBe(15);
+  });
+});
+
+describe('scambio di padroni e viaggio nel tempo', () => {
+  const picksOf = (game) => game.players.map((p) => p.pig);
+
+  it('nessuno tiene il suo maiale, e chi lo ha perso resta fuori', () => {
+    for (let i = 0; i < 100; i++) {
+      const game = runDisaster({ ...start(), round: 5 }, 'swap');
+      expect([...picksOf(game)].sort()).toEqual([0, 1, 2]);
+      picksOf(game).forEach((pig, player) => expect(pig).not.toBe(player));
+      expect(game.pigs).toEqual(start().pigs.map((p, k) => ({ ...p, id: game.pigs[k].id })));
+    }
+    const dead = put({ ...start(), round: 5 }, 1, { death: 0, deathRound: 3 });
+    expect(picksOf(runDisaster(dead, 'swap'))).toEqual([2, 1, 0]);
+  });
+
+  it('se più della metà ha lo stesso maiale, qualcuno se lo tiene', () => {
+    const game = runDisaster({ ...start([0, 0, 1]), round: 5 }, 'swap');
+    expect([...picksOf(game)].sort()).toEqual([0, 0, 1]);
+    expect(picksOf(game)[2]).toBe(0);
+  });
+
+  it('si torna a 3 giri prima: posizioni, morti e padroni. I sorsi no', () => {
+    const calm = [...QUIET, ...QUIET, ...QUIET, ...QUIET];
+    let game = { ...put(start(), 0, { pos: 10 }), round: 5 };
+    game = runRound(game, seq(...calm)); // 6: da qui si riparte dopo
+    const past = game.pigs;
+    game = closePopup(runRound(game, seq(0, 0, 0, 0, ...QUIET, ...QUIET, ...QUIET))); // muore il primo
+    game = closePopup(runRound(game, seq(...QUIET, ...QUIET, 0, 0, roll('reborn', []), 0))); // Ada ha un altro maiale
+    game = runRound(game, seq(...calm));
+    expect(game.players[0].pig).toBe(3);
+    const back = runDisaster(game, 'rewind');
+    expect(back.pigs).toEqual(past);
+    expect(picksOf(back)).toEqual([0, 1, 2]);
+    expect(drunk(back)).toEqual([3, 0, 0]);
+    expect(back.log[0]).toEqual({ pig: 0, type: 'rewind', rose: true });
+    expect(back.runPos).toEqual(game.pigs.map((p) => p.pos));
+    // Capita una volta sola, e da lì non serve più ricordare
+    expect(back).toMatchObject({ rewound: true, history: [], round: 10 });
+    expect(runRound(closePopup(back), seq(...calm)).history).toEqual([]);
   });
 });
 
@@ -391,7 +542,7 @@ it('ogni corsa casuale finisce, con sorsi coerenti', () => {
       const player = pick(count);
       if (game.queue[0]?.type === 'give') game = giveSip(game, pick(count));
       else if (game.queue.length > 0) game = closePopup(game);
-      else if (Math.random() < 0.1) game = avenge(dope(game, player), player, pick(pigCount));
+      else if (Math.random() < 0.1) game = avenge(dope(cure(game, player), player), player, pick(pigCount));
       else game = playRound(game);
     }
     expect(game.winners.length).toBeGreaterThan(0);

@@ -229,12 +229,30 @@ const RECIPES = {
     tone([82, 105, 92, 64], { dur: 2, vol: 0.6, type: 'sawtooth', attack: 0.25, hold: 0.9, vibrato: [4, 90], shake: [19, 0.45], drive: 2, filters });
     noise({ dur: 2, vol: 0.18, attack: 0.3, hold: 0.8, filters });
   },
+  // Il ticchettio accelera, il nastro si riavvolge e l'orologio batte tre colpi
+  rewind: (s) => {
+    let at = 0;
+    for (let i = 0, gap = 0.2; at < 1.25; i++, gap *= 0.86) { clack(s, at, 0.4, i % 2 ? 0.95 : 1.35); at += Math.max(gap, 0.045); }
+    const { C5, E5, G5, C6, E6, G6 } = NOTE;
+    [G6, E6, C6, G5, E6, C6, G5, E5, C6, G5, E5, C5].forEach((f, i) => s.tone([f * 1.03, f], { at: 1.3 + i * 0.07, dur: 0.16, vol: 0.2, type: 'triangle', attack: 0.05 }));
+    s.noise({ at: 1.25, dur: 0.95, vol: 0.3, attack: 0.5, filters: [{ f: [500, 3200, 700], q: 2 }] });
+    [G5, E5, C5].forEach((f, i) => s.bell(f, { at: 2.2 + i * 0.4, dur: 0.9, vol: 0.24 }));
+  },
+
+  // Gli altri eventi della corsa
+  slot: (s) => {
+    let at = 0;
+    while (at < 1.05) { clack(s, at, 0.2, 1.7); at += 0.055; }
+    [0.6, 0.85, 1.1].forEach((stop, i) => { clack(s, stop, 0.5, 0.8); s.bell(NOTE.E5 * (1 + i * 0.25), { at: stop, dur: 0.3, vol: 0.12, parts: [1, 2] }); });
+  },
+  cough: ({ tone, noise }) => [[0, 0.5], [0.24, 0.4], [0.62, 0.55]].forEach(([at, vol]) => {
+    const filters = [{ f: [700, 480], q: 2 }, { f: [1500, 1000], q: 3, gain: 0.6 }];
+    noise({ at, dur: 0.17, vol, attack: 0.008, hold: 0.03, filters });
+    tone([210, 120], { at, dur: 0.15, vol: vol * 0.6, type: 'sawtooth', attack: 0.008, shake: [40, 0.6], drive: 2, filters });
+  }),
 
   // Gli altri giochi
-  wheel: (s) => {
-    let at = 0;
-    for (let gap = 0.045; gap < 0.36; gap *= 1.13) { clack(s, at, 0.32, 1.25); at += gap; }
-  },
+  tick: (s) => clack(s, 0, 0.4, 1.25),
   ding: ({ bell }) => bell(NOTE.E6, { dur: 1, vol: 0.24, parts: [1, 2, 3] }),
   trombone: ({ tone }) => [[233, 0, 0.3], [220, 0.34, 0.3], [208, 0.68, 0.3], [[196, 185], 1.02, 1]].forEach(([f, at, dur], i) =>
     tone(f, { at, dur, vol: 0.34, type: 'sawtooth', attack: 0.04, hold: dur * 0.6, vibrato: i === 3 ? [6, 55] : undefined, filters: [{ type: 'lowpass', f: [450, 1500, 500], q: 2 }] })),
@@ -267,13 +285,13 @@ const RECIPES = {
 // Correzioni di volume, misurate: senza, un'esplosione coprirebbe tutto e il vento non si sentirebbe
 const LEVELS = {
   dice: 2.1, tap: 2.2, turn: 1.25, drink: 1.8, drip: 1.6, start: 1.4, gallop: 1.7, finish: 2.1, oink: 3.2, fart: 0.7, explosion: 0.42,
-  shot: 0.5, ufo: 0.9, howl: 0.8, wind: 2.6, zombie: 2.6, step: 3, psst: 1.3, gong: 0.9, yes: 1.2,
+  shot: 0.5, ufo: 0.9, howl: 0.8, cough: 3.2, slot: 1.7, wind: 2.6, zombie: 2.6, step: 3, psst: 1.3, gong: 0.9, yes: 1.2,
 };
 
 // Quanto vibra il telefono, in millesimi: gli altri suoni non vibrano
 const VIBRATIONS = {
   tap: 20, turn: 200, ding: 60, drink: 60, win: 300, yahtzee: 300, gong: 150, no: 100, pop: 50,
-  squeal: 80, explosion: 350, shot: 120, bolt: 250, roar: 200, fall: 120, howl: 150, wind: 250, wave: 250, zombie: 200, siren: 150,
+  squeal: 80, explosion: 350, shot: 120, bolt: 250, roar: 200, fall: 120, howl: 150, wind: 250, wave: 250, zombie: 200, siren: 150, rewind: 200, slot: 60, cough: 80,
 };
 
 export const SOUND_NAMES = Object.keys(RECIPES);

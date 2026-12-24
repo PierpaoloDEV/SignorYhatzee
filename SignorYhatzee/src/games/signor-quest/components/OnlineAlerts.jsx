@@ -8,6 +8,7 @@ import QuestCard from './QuestCard';
 import { PickQuest } from './QuestHand';
 
 const NEWS_MS = 6000;
+const ARRIVE_MS = 700; // una finestra che si apre da sola non prende il tocco destinato a quello che c'era sotto
 const sips = (n) => `${n} ${n === 1 ? 'sorso' : 'sorsi'}`;
 
 function newsText(item, { players, sober }, me) {
@@ -56,6 +57,14 @@ function Request({ state, me }) {
   useSound(accusation?.by, (by) => by !== undefined && 'gong', { always: true });
   useSound(revealed ? revealed.player : null, (player) => player !== null && 'turn', { always: true });
 
+  const asked = (accusation && `accusa ${accusation.by} ${accusation.guess}`) || (revealed && `voto ${revealed.player} ${revealed.quest.text}`) || null;
+  const [ready, setReady] = useState(null);
+  useEffect(() => {
+    const timer = setTimeout(() => setReady(asked), ARRIVE_MS);
+    return () => clearTimeout(timer);
+  }, [asked]);
+  const locked = ready !== asked;
+
   if (accusation) {
     const { name, color } = game.players[accusation.by];
     const quests = state.secret ?? [];
@@ -68,6 +77,7 @@ function Request({ state, me }) {
         hint={`${quests.length > 1 ? 'Se ha indovinato, tocca la missione scoperta. ' : ''}Rispondi sinceramente: a fine partita si vedono tutte!`}
         noneLabel="😇 Sbagliato"
         confirmLabel="😱 Beccato"
+        locked={locked}
         onNone={() => judge(me, null)}
         onConfirm={(slot) => judge(me, slot)}
       />
@@ -97,8 +107,8 @@ function Request({ state, me }) {
         title={`${name} dice di avercela fatta`}
         actions={(
           <div className="btn-row">
-            <button className="btn btn-outline" onClick={() => vote(me, revealed.player, false)}>👎 Non vale</button>
-            <button className="btn btn-primary" onClick={() => vote(me, revealed.player, true)}>👍 Vale!</button>
+            <button className="btn btn-outline" disabled={locked} onClick={() => vote(me, revealed.player, false, revealed.quest.text)}>👎 Non vale</button>
+            <button className="btn btn-primary" disabled={locked} onClick={() => vote(me, revealed.player, true, revealed.quest.text)}>👍 Vale!</button>
           </div>
         )}
       >

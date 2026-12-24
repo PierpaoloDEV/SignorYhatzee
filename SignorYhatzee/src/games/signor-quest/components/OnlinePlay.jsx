@@ -95,7 +95,7 @@ export default function OnlinePlay({ state, onExit }) {
               </>
             ) : (
               <>
-                <button className="btn btn-primary btn-block" disabled={!free} onClick={() => { setShown(false); if (one) reveal(me, 0); else setOpen('reveal'); }}>✅ Missione compiuta</button>
+                <button className="btn btn-primary btn-block" disabled={!free} onClick={() => { setShown(false); if (one) reveal(me, 0, secret[0].text); else setOpen('reveal'); }}>✅ Missione compiuta</button>
                 <button className="btn btn-gold btn-block" disabled={!free} onClick={() => setOpen('accuse')}>👉 Accuso qualcuno</button>
                 <button className="btn btn-outline btn-block" disabled={!free} onClick={() => setOpen('skip')}>🔄 Cambio {one ? '' : 'una '}missione</button>
               </>
@@ -122,7 +122,7 @@ export default function OnlinePlay({ state, onExit }) {
           player={mineToPick}
           title="Quale hai compiuto?"
           confirmLabel="📣 Falla vedere a tutti"
-          onConfirm={(slot) => { close(); reveal(me, slot); }}
+          onConfirm={(slot) => { close(); reveal(me, slot, secret[slot].text); }}
           onClose={close}
         />
       )}
@@ -132,7 +132,7 @@ export default function OnlinePlay({ state, onExit }) {
           title={one ? 'Cambiare missione?' : 'Quale missione cambi?'}
           text={`${game.sober ? 'Perdi 1 punto, se ne hai,' : `Bevi ${SKIP_SIPS} sorso`} e ne ricevi un'altra.`}
           confirmLabel={game.sober ? '🔄 Cambio' : '🍺 Bevo e cambio'}
-          onConfirm={(slot) => { close(); setShown(false); skip(me, slot); }}
+          onConfirm={(slot) => { close(); setShown(false); skip(me, slot, secret[slot].text); }}
           onClose={close}
         />
       )}

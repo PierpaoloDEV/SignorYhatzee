@@ -118,7 +118,11 @@ export function upgrade(saved) {
   };
 }
 
-const has = (game, player, slot) => !!game.players[player]?.quests[slot];
+// text: online, la missione che si vedeva sul telefono. Se intanto è cambiata la mossa non vale
+const has = (game, player, slot, text) => {
+  const quest = game.players[player]?.quests[slot];
+  return !!quest && (text === undefined || text === quest.text);
+};
 const log = (game, player, quests, outcome, by, guess) => ({
   ...game,
   history: [...game.history, { player, quests, outcome, ...(by !== undefined && { by }), ...(guess && { guess }) }],
@@ -206,8 +210,8 @@ function settleAccuse(before, { by, player, guess }, found, now) {
 }
 
 // Cambia una missione, scelta da lui
-export function skip(game, player, slot) {
-  if (!canAct(game, player) || !has(game, player, slot)) return game;
+export function skip(game, player, slot, text) {
+  if (!canAct(game, player) || !has(game, player, slot, text)) return game;
   const told = log(say(game, { type: 'skipped', player }), player, [game.players[player].quests[slot]], 'skipped');
   return deal(punish(told, player, SKIP_SIPS), player, slot);
 }
@@ -235,15 +239,15 @@ export function giveSip(game, to, from = game.queue[0]?.from) {
 const withoutTrial = (game, trial) => ({ ...game, trials: game.trials.filter((t) => t !== trial) });
 
 // Il giocatore mostra a tutti una missione e chiede se vale
-export function reveal(game, player, slot) {
-  if (!game.remote || !canAct(game, player) || !has(game, player, slot)) return game;
+export function reveal(game, player, slot, text) {
+  if (!game.remote || !canAct(game, player) || !has(game, player, slot, text)) return game;
   return { ...game, trials: [...game.trials, { type: 'reveal', player, slot, quest: game.players[player].quests[slot], votes: {} }] };
 }
 
 // Decide la maggioranza di chi è collegato; in parità vince chi ha la missione
-export function vote(game, voter, player, ok, present = []) {
+export function vote(game, voter, player, ok, present = [], text) {
   const trial = game.trials.find((t) => t.type === 'reveal' && t.player === player);
-  if (!trial || voter === player || !game.players[voter]) return game;
+  if (!trial || voter === player || !game.players[voter] || (text !== undefined && text !== trial.quest.text)) return game;
   const votes = { ...trial.votes, [voter]: !!ok };
   const voters = new Set([...present, ...Object.keys(votes).map(Number)]);
   voters.delete(player);

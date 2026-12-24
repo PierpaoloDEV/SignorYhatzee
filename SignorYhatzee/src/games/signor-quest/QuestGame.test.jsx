@@ -1,5 +1,5 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openTestRoom } from '../../online/testRoom';
 import { save } from '../../utils/storage';
 import QuestGame from './QuestGame';
@@ -8,8 +8,11 @@ const NAMES = ['Ada', 'Bob', 'Carla'];
 const openRoom = (hand = 3) => openTestRoom(QuestGame, NAMES, { playerNames: NAMES, hand });
 const asName = (text) => (label) => label.includes(text);
 
-beforeEach(() => localStorage.clear());
-afterEach(() => { cleanup(); document.body.innerHTML = ''; });
+// Una finestra appena comparsa ignora i tocchi per un attimo
+const arrive = (room) => { act(() => vi.advanceTimersByTime(1000)); room.settle(); };
+
+beforeEach(() => { vi.useFakeTimers(); localStorage.clear(); });
+afterEach(() => { cleanup(); vi.useRealTimers(); document.body.innerHTML = ''; });
 
 describe('Signor Quest online', () => {
   it.each([1, 2, 3])('con %i a persona ognuno vede solo le sue missioni', (hand) => {
@@ -37,6 +40,9 @@ describe('Signor Quest online', () => {
     room.tap('Bob', /Falla vedere/);
     expect(room.on('Ada').queryByText(other.text)).toBeNull();
     ['Ada', 'Carla'].forEach((name) => room.on(name).getByText(text));
+    room.tap('Ada', /Non vale/); // tocco partito prima che si aprisse la finestra
+    expect(room.channel().view.game.trials[0].votes).toEqual({});
+    arrive(room);
     room.tap('Ada', /Vale!/);
     room.on('Bob').getByText('Chi beve? 🍺');
     for (let i = 0; i < level; i++) room.tap('Bob', /^Ada/);
@@ -53,6 +59,7 @@ describe('Signor Quest online', () => {
     room.tap('Carla', /Accusa!/);
     expect(room.on('Bob').queryByText(/vuole farci ballare/)).toBeNull();
     room.on('Ada').getByText('«vuole farci ballare»');
+    arrive(room);
     room.tap('Ada', /Sbagliato/);
     room.on('Bob').getByText(/Carla ha accusato Ada a torto/);
     room.tap('Ada', /Termina la partita/);
@@ -69,6 +76,7 @@ describe('Signor Quest online', () => {
     room.tap('Carla', /^Bob/);
     room.write('Carla', 'eccola');
     room.tap('Carla', /Accusa!/);
+    arrive(room);
     expect(room.on('Bob').getByRole('button', { name: /Beccato/ }).disabled).toBe(true);
     room.tap('Bob', asName(b.text));
     room.tap('Bob', /Beccato/);
@@ -76,6 +84,25 @@ describe('Signor Quest online', () => {
     expect([now[0], now[2]]).toEqual([a, c]);
     expect(now[1].text).not.toBe(b.text);
     expect(room.channel().view.game.players[2].points).toBe(1);
+  });
+
+  it('uno cambia missione mentre un altro mostra la sua: ognuno tocca solo le proprie', () => {
+    const room = openRoom();
+    room.tap('Ada', /Distribuisci/);
+    const before = room.channel().secrets;
+    room.tap('Bob', /Missione compiuta/);
+    room.tap('Bob', asName(before.Bob[1].text));
+    room.tap('Carla', /Cambio una missione/);
+    room.tap('Carla', asName(before.Carla[0].text));
+    // Le due mosse partono insieme, prima che i telefoni si aggiornino
+    fireEvent.click(room.on('Carla').getByRole('button', { name: /Bevo e cambio/ }));
+    fireEvent.click(room.on('Bob').getByRole('button', { name: /Falla vedere/ }));
+    room.settle();
+    const { view, secrets } = room.channel();
+    expect(secrets.Bob).toEqual(before.Bob);
+    expect(view.game.trials[0].quest).toEqual(before.Bob[1]);
+    expect(secrets.Carla.slice(1)).toEqual(before.Carla.slice(1));
+    expect(secrets.Carla[0].text).not.toBe(before.Carla[0].text);
   });
 
   it('chi cambia sceglie quale missione; se ne ha una sola non deve scegliere', () => {

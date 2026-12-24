@@ -1,5 +1,5 @@
-import { useState } from 'react';
 import { useAutosave, useSaved } from '../../../hooks/useAutosave';
+import { useGame } from '../../../hooks/useGame';
 import { uniqueNames } from '../../../utils/players';
 import { useSober } from '../../../utils/sober';
 import * as engine from '../utils/engine';
@@ -9,7 +9,7 @@ const SETUP = { screen: 'setup', playerNames: ['', '', ''] };
 export function usePersonaggioGame() {
   const sober = useSober();
   const readSaved = useSaved('personaggio');
-  const [game, setGame] = useState(() => ({ ...SETUP, ...readSaved() }));
+  const [game, setGame] = useGame(() => ({ ...SETUP, ...readSaved() }));
   useAutosave('personaggio', game, { playing: game.screen !== 'setup' });
 
   const play = (move) => (...args) => setGame((g) => move(g, ...args));

@@ -5,7 +5,7 @@ import SoberToggle from '../components/SoberToggle';
 import SoundToggle from '../components/SoundToggle';
 import { GAMES, getGame } from '../games/catalog';
 import { SCREENS } from '../games/screens';
-import { SoberContext, useSober } from '../utils/sober';
+import { SoberContext, useSober, useSoberTheme } from '../utils/sober';
 import { OnlineContext } from './context';
 import { useRoom } from './useRoom';
 import './online.css';
@@ -25,6 +25,7 @@ function Header({ title, onBack }) {
 function Entry({ room, onExit }) {
   const { error, setError, isRejoining, createRoom, joinRoom, leaveRoom } = room;
   const sober = useSober();
+  useSoberTheme(sober);
   const [mode, setMode] = useState('choice'); // choice | host | join
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
@@ -130,8 +131,9 @@ function GamePicker({ room, onPick }) {
   );
 }
 
-// Quando non c'è un gioco aperto
-function Home({ room, onPick, onBack }) {
+// Quando non c'è un gioco aperto. visible: false mentre si guarda Signor Quest
+function Home({ room, visible, onPick, onBack }) {
+  useSoberTheme(room.sober && visible);
   return (
     <div className="app">
       <Header title="La stanza" onBack={onBack} />
@@ -271,7 +273,7 @@ function Room({ room, onExit }) {
       <div hidden={onQuest} data-game={game?.game ?? 'online'}>
         {game
           ? <Channel key={`${game.game}-${role}`} room={room} name="game" visible={!onQuest} toRoom={closeGame} onExit={() => setMenu(true)} />
-          : <Home room={room} onPick={open} onBack={() => setMenu(true)} />}
+          : <Home room={room} visible={!onQuest} onPick={open} onBack={() => setMenu(true)} />}
       </div>
       {quest && (
         <div data-game="quest">

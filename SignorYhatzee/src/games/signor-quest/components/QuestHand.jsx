@@ -19,9 +19,10 @@ export function QuestHand({ quests, fresh, picked, onPick }) {
 /**
  * Il giocatore sceglie una delle sue missioni; se ne ha una sola è già scelta.
  * - hidden: su un telefono solo, prima di vederle si assicura che nessuno guardi
+ * - locked: i tasti non rispondono ancora
  * - onNone, noneLabel: risposta per "nessuna di queste"
  */
-export function PickQuest({ player: { name, color, quests }, title, text, hint, hidden, confirmLabel, noneLabel, onConfirm, onNone, onClose }) {
+export function PickQuest({ player: { name, color, quests }, title, text, hint, hidden, locked = false, confirmLabel, noneLabel, onConfirm, onNone, onClose }) {
   const [shown, setShown] = useState(!hidden);
   const [picked, setPicked] = useState(quests.length === 1 ? 0 : null);
   const cancel = onClose && <button className="btn btn-outline btn-block" onClick={onClose}>Annulla</button>;
@@ -41,7 +42,7 @@ export function PickQuest({ player: { name, color, quests }, title, text, hint, 
     );
   }
 
-  const confirm = <button className="btn btn-primary btn-block" disabled={picked === null} onClick={() => onConfirm(picked)}>{confirmLabel}</button>;
+  const confirm = <button className="btn btn-primary btn-block" disabled={locked || picked === null} onClick={() => onConfirm(picked)}>{confirmLabel}</button>;
   return (
     <Modal
       top
@@ -52,7 +53,7 @@ export function PickQuest({ player: { name, color, quests }, title, text, hint, 
         <>
           {onNone ? (
             <div className="btn-row">
-              <button className="btn btn-outline" onClick={onNone}>{noneLabel}</button>
+              <button className="btn btn-outline" disabled={locked} onClick={onNone}>{noneLabel}</button>
               {confirm}
             </div>
           ) : confirm}

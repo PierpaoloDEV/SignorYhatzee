@@ -1,5 +1,5 @@
 // Regole della corsa, senza grafica. Ogni funzione restituisce una nuova partita.
-import { DEFAULT_FINISH, DISASTER_DEATHS, PIGS, POLICE_DEATH, RANDOM_DEATHS } from '../constants';
+import { DEFAULT_FINISH, DISASTER_DEATHS, GRANNY_DEATH, PIGS, PLAGUE_DEATH, POLICE_DEATH, RANDOM_DEATHS } from '../constants';
 
 export const DEATH_SIPS = 3;
 export const WIN_SIPS = 3;
@@ -13,34 +13,45 @@ const LATE_DISASTER_CHANCE = 0.3; // quando più di metà dei maiali vivi ha pas
 const NUKE_KILLS = 0.75; // probabilità di morte per ogni maiale
 const NEAR = 2; // caselle di raggio del meteorite e della puzza
 const WAVE = 3; // caselle perse con tsunami e risse
+const SLOT = 6; // caselle in palio alla slot machine
+export const PLAGUE_ROUNDS = 3; // giri di vita con la peste
+const CONTAGION = 1 / 3; // a giro, per chi è entro 1 casella da un malato
+export const CURE_SIPS = 2;
+const GRANNY_GAP = 3; // caselle di vantaggio sulla nonna
+export const GRANNY_ROUNDS = 3;
+export const REWIND_ROUNDS = 3;
 
-// Un evento ogni tanto: quote cumulate
-const EVENTS = [
-  [0.1, 'death'],
-  [0.14, 'lane'], // va nella corsia di un altro e da lì ne condivide gli eventi
-  [0.27, 'drink'],
-  [0.38, 'give'],
-  [0.44, 'boost'],
-  [0.5, 'slip'],
-  [0.55, 'fart'], // scatta di 1, chi gli è vicino arretra ('stunk')
-  [0.62, 'bomb'], // vola avanti, ma chi lo ha scelto beve
-  [0.68, 'police'], // fermo un giro: poi lo rilasciano ('released') o gli sparano
-  [0.71, 'magnet'], // raggiunge chi ha davanti
-  [0.76, 'joint'], // fermo un giro ('stoned'), poi fame chimica ('munchies')
-  [0.81, 'mushroom'], // da 3 caselle indietro a 3 avanti
-  [0.86, 'fight'], // con un altro: chi perde arretra e beve ('beaten')
-  [0.9, 'ufo'], // spostato a caso, al massimo di ufoRange caselle
-  [0.93, 'portal'], // si scambia di posto con un altro
-  [0.96, 'love'], // lui e un altro: bevono tutti e due
-  [0.985, 'toast'], // bevono tutti quelli col maiale vivo
-  [1, 'star'], // raro: non può più morire
-];
+// Un evento ogni tanto: quanto pesa ognuno rispetto agli altri
+export const EVENTS = {
+  death: 100,
+  lane: 40, // va nella corsia di un altro e da lì ne condivide gli eventi
+  drink: 130,
+  give: 110,
+  boost: 60,
+  slip: 60,
+  fart: 50, // scatta di 1, chi gli è vicino arretra ('stunk')
+  bomb: 70, // vola avanti, ma chi lo ha scelto beve
+  police: 60, // fermo un giro: poi lo rilasciano ('released') o gli sparano
+  magnet: 30, // raggiunge chi ha davanti
+  joint: 50, // fermo un giro ('stoned'), poi fame chimica ('munchies')
+  mushroom: 50, // da 3 caselle indietro a 3 avanti
+  fight: 50, // con un altro: chi perde arretra e beve ('beaten')
+  ufo: 40, // spostato a caso, al massimo di ufoRange caselle
+  portal: 30, // si scambia di posto con un altro
+  love: 30, // lui e un altro: bevono tutti e due
+  toast: 25, // bevono tutti quelli col maiale vivo
+  star: 15, // raro: non può più morire
+  plague: 35, // corre meno, contagia i vicini e muore, se chi lo ha scelto non lo cura
+  granny: 45, // la nonna lo insegue per qualche giro: se lo prende finisce nel ragù
+  slot: 45, // avanti, indietro o da bere per tutti
+  reborn: 260, // solo ai randagi, quando qualcuno ha perso il suo maiale: passa a lui
+};
 const DRINK_EVENTS = ['drink', 'give', 'love', 'toast']; // servono solo a bere: da astemi non succede niente
 const PAIR_EVENTS = ['portal', 'love', 'fight', 'fart', 'magnet', 'lane']; // coinvolgono altri maiali
 
 // Peso di ogni catastrofe tra quelle possibili in quel momento
 const DISASTER_WEIGHTS = {
-  tsunami: 2, flip: 2, zombie: 2, nuke: 2, meteor: 3, wolves: 2, dragon: 2, snap: 1, tornado: 2, blackhole: 1,
+  tsunami: 2, flip: 2, zombie: 2, nuke: 2, meteor: 3, wolves: 2, dragon: 2, snap: 1, tornado: 2, blackhole: 1, swap: 2, rewind: 2,
 };
 
 export const isAlive = (pig) => pig.death === null;
@@ -55,8 +66,6 @@ export const ufoRange = (finish) => Math.round(finish / 3);
 // In che corsia corre: la sua, o quella di chi lo ospita
 export const laneOf = (game, pig) => game.pigs[pig].lane ?? pig;
 export const pickingPlayer = (game) => game.players.findIndex((p) => p.pig === null);
-// Online fa partire il giro, e chiude le finestre per tutti, un giocatore diverso ogni volta
-export const starterOf = (game) => game.players[game.round % game.players.length];
 export const canAct = (game) => game.screen === 'race' && game.queue.length === 0;
 
 // Quali maiali corrono, a caso ma nell'ordine dell'elenco
@@ -75,10 +84,12 @@ export function newRace({ playerNames, pigCount, finish = DEFAULT_FINISH, sober 
     sober, // nessuno beve e nessuno offre
     // doped e avenged: doping e vendetta valgono una volta per corsa
     players: playerNames.map((name) => ({ name, pig: null, doped: false, avenged: false, drunk: 0, given: 0 })),
-    pigs: drawPigs(pigCount, random).map((id) => ({ id, pos: 0, death: null, deathRound: null, state: null, lane: null, mutant: false, zombie: false, star: false })),
+    pigs: drawPigs(pigCount, random).map((id) => ({ id, pos: 0, death: null, deathRound: null, state: null, lane: null, mutant: false, zombie: false, star: false, plague: null, cured: false, granny: null })),
     round: 0,
     disaster: null, // catastrofe dell'ultimo giro
     nuked: false, // al massimo un'atomica per corsa
+    rewound: false, // e al massimo un viaggio nel tempo
+    history: [], // com'era la gara prima degli ultimi giri, per tornare indietro
     lateStruck: false, // già capitata la catastrofe del finale: si torna alla probabilità normale
     log: [], // cosa è successo ai maiali nell'ultimo giro: [{ pig, type }]
     runPos: [], // dove erano arrivati correndo, prima degli eventi
@@ -129,18 +140,69 @@ function honorStrays(game, log, sips) {
   game.players.forEach((_, o) => { sips[o] = (sips[o] ?? 0) + 1; });
 }
 
-export function runRound(game, random = Math.random) {
-  if (!canAct(game)) return game;
+function drawEvent(roll, skip) {
+  const options = Object.entries(EVENTS).filter(([type]) => !skip.includes(type));
+  let left = roll * options.reduce((sum, [, weight]) => sum + weight, 0);
+  return options.find(([, weight]) => (left -= weight) < 0)[0];
+}
+
+// Da ricordare prima di ogni giro. Dopo il viaggio nel tempo non serve più
+const remember = (game) => (game.rewound
+  ? []
+  : [...(game.history ?? []), { pigs: game.pigs, picks: game.players.map((p) => p.pig) }].slice(-REWIND_ROUNDS));
+
+const DEAD = { state: null, plague: null };
+
+export function runRound(current, random = Math.random) {
+  if (!canAct(current)) return current;
+  let game = current;
   const round = game.round + 1;
-  const pigs = game.pigs.map((p) => ({ ...p }));
+  // La nonna che ha mollato si vede fino alla fine del giro
+  const pigs = game.pigs.map((p) => ({ ...p, granny: p.granny && !p.granny.lost ? { ...p.granny } : null }));
   let log = [];
 
   const runPos = pigs.map((p) => p.pos);
   const pairs = []; // eventi con altri maiali, da risolvere quando si sa chi è ancora vivo
   const aliveCount = () => pigs.filter(isAlive).length;
   const canDie = (pig) => round > SAFE_ROUNDS && aliveCount() > 1 && !pig.star;
-  const stride = (pig) => 1 + Math.floor(random() * 3) + (pig.mutant ? 1 : 0);
-  const kill = (pig, death) => Object.assign(pig, { death, deathRound: round, state: null });
+  const stride = (pig) => 1 + Math.floor(random() * 3) + (pig.mutant ? 1 : 0) - (pig.plague ? 1 : 0);
+  const loseGranny = (pig) => { if (pig.granny) pig.granny = { ...pig.granny, lost: true }; };
+  const kill = (pig, death) => { Object.assign(pig, { ...DEAD, death, deathRound: round }); loseGranny(pig); };
+
+  const canCatch = (pig) => !pig.star && !pig.plague && !pig.cured;
+  const infect = (pig) => { pig.plague = PLAGUE_ROUNDS; };
+  const canChase = (pig) => round > SAFE_ROUNDS && !pig.star && !pig.granny;
+  const chase = (pig) => { pig.granny = { pos: pig.pos - GRANNY_GAP, left: GRANNY_ROUNDS }; };
+
+  // Nonna e peste vanno avanti a ogni giro. Restituisce cosa è successo, se è successo qualcosa
+  const doom = (pig) => {
+    const { granny } = pig;
+    if (granny) {
+      granny.pos += 2 + Math.floor(random() * 3);
+      granny.left -= 1;
+      const caught = granny.pos >= pig.pos;
+      if (caught && canDie(pig)) {
+        kill(pig, GRANNY_DEATH);
+        return 'death';
+      }
+      if (caught || granny.left === 0) {
+        loseGranny(pig);
+        return 'escaped';
+      }
+    }
+    if (pig.plague) {
+      pig.plague -= 1;
+      if (pig.plague === 0 && canDie(pig)) {
+        kill(pig, PLAGUE_DEATH);
+        return 'death';
+      }
+    }
+    return null;
+  };
+
+  // Chi ha perso il maiale e può riceverne un altro
+  const picks = game.players.map((p) => p.pig);
+  const losers = () => picks.flatMap((pig, o) => (!isAlive(pigs[pig]) && pigs[pig].deathRound < round ? [o] : []));
 
   // Gli ospiti corrono per conto loro, ma gli succede quello che succede a chi li ospita
   const guests = pigs.flatMap((p, i) => (isAlive(p) && p.lane != null && isAlive(pigs[p.lane]) ? [{ pig: i, host: p.lane, wasStuck: ['police', 'joint'].includes(p.state) }] : []));
@@ -154,10 +216,15 @@ export function runRound(game, random = Math.random) {
       pig.state = pig.state === 'joint' ? 'hungry' : null;
       if (!wasStuck) pig.pos += stride(pig);
       runPos[i] = pig.pos;
+      if (pig.pos < game.finish && doom(pig) === 'death') log.push({ pig: i, type: 'death' });
       return;
     }
-    const add = (type) => log.push({ pig: i, type });
+    const add = (type, more) => log.push({ pig: i, type, ...more });
 
+    if (['police', 'joint'].includes(pig.state) && doom(pig) === 'death') {
+      add('death');
+      return;
+    }
     if (pig.state === 'police') {
       pig.state = null;
       if (canDie(pig) && random() < SHOT_CHANCE) {
@@ -177,6 +244,11 @@ export function runRound(game, random = Math.random) {
     const hungry = pig.state === 'hungry';
     pig.state = null;
     if (pig.pos >= game.finish) return;
+    const fate = doom(pig);
+    if (fate) {
+      add(fate);
+      return;
+    }
     if (hungry) {
       pig.pos += SHIFT;
       add('munchies');
@@ -184,12 +256,14 @@ export function runRound(game, random = Math.random) {
     }
     if (random() >= EVENT_CHANCE) return;
 
-    const roll = random();
-    let type = EVENTS.find(([limit]) => roll < limit)[1];
+    const lost = isStray(game, i) ? losers() : [];
+    let type = drawEvent(random(), lost.length > 0 ? [] : ['reborn']);
     if (type === 'death' && !canDie(pig)) type = 'drink';
     if (game.sober && DRINK_EVENTS.includes(type)) return;
     if (PAIR_EVENTS.includes(type) && aliveCount() === 1) type = 'boost';
     if (type === 'lane' && isHost(i)) type = 'boost'; // ha già un ospite
+    if (type === 'plague' && (!canCatch(pig) || aliveCount() === 1)) type = 'boost';
+    if (type === 'granny' && (!canChase(pig) || aliveCount() === 1)) type = 'boost';
 
     if (type === 'death') kill(pig, RANDOM_DEATHS[Math.floor(random() * RANDOM_DEATHS.length)]);
     if (type === 'boost') pig.pos += SHIFT;
@@ -202,6 +276,22 @@ export function runRound(game, random = Math.random) {
     if (type === 'mushroom') pig.pos = Math.max(0, pig.pos + Math.floor(random() * 7) - 3);
     if (type === 'star') pig.star = true;
     if (type === 'police' || type === 'joint') pig.state = type;
+    if (type === 'plague') infect(pig);
+    if (type === 'granny') chase(pig);
+    if (type === 'slot') {
+      const wins = game.sober ? ['up', 'down'] : ['up', 'down', 'beer'];
+      const win = wins[Math.floor(random() * wins.length)];
+      if (win === 'up') pig.pos += SLOT;
+      if (win === 'down') pig.pos = Math.max(0, pig.pos - SLOT);
+      add(type, { win });
+      return;
+    }
+    if (type === 'reborn') {
+      const player = lost[Math.floor(random() * lost.length)];
+      picks[player] = i;
+      add(type, { player });
+      return;
+    }
     if (PAIR_EVENTS.includes(type)) pairs.push({ pig: i, type });
     else add(type);
   });
@@ -249,8 +339,9 @@ export function runRound(game, random = Math.random) {
 
   for (const { pig: i, host, wasStuck } of guests) {
     const pig = pigs[i];
-    const type = log.find((l) => l.pig === host)?.type;
-    if (!type || pig.pos >= game.finish) continue;
+    const { type, win } = log.find((l) => l.pig === host) ?? {};
+    if (!type || pig.pos >= game.finish || !isAlive(pig) || ['escaped', 'reborn'].includes(type)) continue;
+    if ((type === 'plague' && !canCatch(pig)) || (type === 'granny' && !canChase(pig))) continue;
     if (type === 'death' && canDie(pig)) {
       kill(pig, pigs[host].death);
       log.push({ pig: i, type, shared: true });
@@ -263,9 +354,25 @@ export function runRound(game, random = Math.random) {
       if (['ufo', 'portal'].includes(type)) pig.pos = Math.min(game.finish - 1, pig.pos);
       pig.state = pigs[host].state;
       if (type === 'star') pig.star = true;
-      log.push({ pig: i, type, shared: true });
+      if (type === 'plague') infect(pig);
+      if (type === 'granny') chase(pig);
+      log.push({ pig: i, type, shared: true, ...(win && { win }) });
     }
   }
+
+  // Chi sparisce da una parte e ricompare dall'altra semina la nonna
+  log.filter((l) => ['ufo', 'portal'].includes(l.type)).forEach((l) => loseGranny(pigs[l.pig]));
+
+  // La peste passa a chi è vicino, se in questo giro non gli è successo altro
+  const sick = pigs.filter((p) => isAlive(p) && p.plague && p.plague < PLAGUE_ROUNDS);
+  pigs.forEach((pig, i) => {
+    if (!isAlive(pig) || !canCatch(pig) || pig.pos >= game.finish || log.some((l) => l.pig === i)) return;
+    if (!sick.some((s) => Math.abs(s.pos - pig.pos) <= 1) || random() >= CONTAGION) return;
+    infect(pig);
+    log.push({ pig: i, type: 'plague' });
+  });
+
+  game = { ...game, players: game.players.map((p, o) => (p.pig === picks[o] ? p : { ...p, pig: picks[o] })) };
 
   // I randagi non bevono e non offrono: a loro quegli eventi non capitano
   log = log.filter((l) => !isStray(game, l.pig) || !['drink', 'give'].includes(l.type));
@@ -276,7 +383,7 @@ export function runRound(game, random = Math.random) {
   const sips = {}; // sorsi degli eventi "bevi"
   const gifts = [];
 
-  for (const { pig, type, shared } of log) {
+  for (const { pig, type, shared, win, player } of log) {
     const owners = ownersOf(game, pig);
     if (type === 'death') {
       queue.push({ type: 'death', pig });
@@ -285,6 +392,10 @@ export function runRound(game, random = Math.random) {
       owners.forEach((o) => { sips[o] = (sips[o] ?? 0) + 1; });
     } else if (type === 'drink') {
       owners.forEach((o) => { sips[o] = (sips[o] ?? 0) + 1; });
+    } else if (type === 'reborn') {
+      queue.push({ type, pig, player });
+    } else if (win === 'beer' && !shared) {
+      everyone.forEach((o) => { sips[o] = (sips[o] ?? 0) + 1; });
     } else if (type === 'toast' && !shared) {
       game.players.forEach((p, o) => { if (isAlive(pigs[p.pig])) sips[o] = (sips[o] ?? 0) + 1; });
     } else if (type === 'give') {
@@ -296,7 +407,7 @@ export function runRound(game, random = Math.random) {
   queue.push(...gifts);
 
   const winners = photoFinish(game, pigs);
-  let next = drink(drink({ ...game, pigs, round, log, runPos, winners, disaster: null }, penalties), sips);
+  let next = drink(drink({ ...game, pigs, round, log, runPos, winners, disaster: null, history: remember(current) }, penalties), sips);
 
   if (winners.length > 0) {
     const champions = winners.flatMap((pig) => ownersOf(game, pig));
@@ -362,10 +473,24 @@ function victimsOf({ pigs }, kind, random) {
   return victims;
 }
 
+// I giocatori col maiale vivo se li scambiano: nessuno tiene il suo, a meno che
+// più di metà non abbia scelto lo stesso
+function swapPicks({ players, pigs }, random) {
+  const picks = players.map((p) => p.pig);
+  const inGame = shuffle(picks.flatMap((pig, o) => (isAlive(pigs[pig]) ? [o] : [])), random);
+  const groups = [...new Set(inGame.map((o) => picks[o]))].map((pig) => inGame.filter((o) => picks[o] === pig));
+  const inOrder = groups.flat();
+  const shift = Math.max(...groups.map((g) => g.length));
+  const next = [...picks];
+  inOrder.forEach((o, k) => { next[o] = picks[inOrder[(k + shift) % inOrder.length]]; });
+  return next;
+}
+
 export function runDisaster(game, kind, random = Math.random) {
   if (!canAct(game)) return game;
   const round = game.round + 1;
-  const pigs = game.pigs.map((p) => ({ ...p }));
+  let pigs = game.pigs.map((p) => ({ ...p }));
+  let picks = game.players.map((p) => p.pig);
   const alive = pigs.flatMap((p, i) => (isAlive(p) ? [i] : []));
   const dead = pigs.flatMap((p, i) => (isAlive(p) ? [] : [i]));
   const log = [];
@@ -374,7 +499,7 @@ export function runDisaster(game, kind, random = Math.random) {
   if (kind in DISASTER_DEATHS) {
     const victims = victimsOf(game, kind, random);
     for (const i of victims) {
-      Object.assign(pigs[i], { death: DISASTER_DEATHS[kind], deathRound: round, state: null });
+      Object.assign(pigs[i], { ...DEAD, granny: null, death: DISASTER_DEATHS[kind], deathRound: round });
       log.push({ pig: i, type: 'death' });
       ownersOf(game, i).forEach((o) => { sips[o] = DEATH_SIPS; });
     }
@@ -409,7 +534,7 @@ export function runDisaster(game, kind, random = Math.random) {
   }
   if (kind === 'zombie') {
     for (const i of dead) {
-      Object.assign(pigs[i], { death: null, deathRound: null, zombie: true });
+      Object.assign(pigs[i], { death: null, deathRound: null, zombie: true, granny: null });
       log.push({ pig: i, type: 'zombie' });
     }
   }
@@ -421,9 +546,28 @@ export function runDisaster(game, kind, random = Math.random) {
       log.push({ pig: i, type: 'flipped' });
     }
   }
+  if (kind === 'swap') {
+    picks = swapPicks(game, random);
+    new Set(picks.filter((pig, o) => pig !== game.players[o].pig)).forEach((pig) => log.push({ pig, type: 'swapped' }));
+  }
+  // La nonna finisce dove finisce il maiale che insegue
+  pigs.forEach((p, i) => { if (p.granny) p.granny = { ...p.granny, pos: p.granny.pos + p.pos - game.pigs[i].pos }; });
+  if (kind === 'rewind') {
+    const [past] = game.history;
+    pigs = past.pigs.map((p) => ({ ...p }));
+    picks = past.picks;
+    pigs.forEach((p, i) => {
+      const rose = isAlive(p) && !isAlive(game.pigs[i]);
+      if (isAlive(p) || isAlive(game.pigs[i])) log.push({ pig: i, type: 'rewind', ...(rose && { rose }) });
+    });
+  }
 
+  const next = drink(game, sips);
   return {
-    ...drink(game, sips),
+    ...next,
+    players: next.players.map((p, o) => (p.pig === picks[o] ? p : { ...p, pig: picks[o] })),
+    history: kind === 'rewind' ? [] : remember(game),
+    rewound: game.rewound || kind === 'rewind',
     pigs,
     round,
     log,
@@ -435,7 +579,7 @@ export function runDisaster(game, kind, random = Math.random) {
 }
 
 // Le catastrofi che adesso avrebbero effetto, ognuna ripetuta secondo il suo peso
-function possibleDisasters({ pigs, nuked }) {
+function possibleDisasters({ players, pigs, nuked, rewound, history = [] }) {
   const alive = pigs.filter(isAlive);
   const mortal = alive.filter((p) => !p.star);
   const all = alive.map((p) => p.pos);
@@ -455,6 +599,8 @@ function possibleDisasters({ pigs, nuked }) {
     snap: deadly,
     tornado: spread,
     blackhole: spread,
+    swap: new Set(players.map((p) => p.pig).filter((pig) => isAlive(pigs[pig]))).size > 1,
+    rewind: !rewound && history.length === REWIND_ROUNDS,
   };
   return Object.keys(possible).flatMap((kind) => (possible[kind] ? Array(DISASTER_WEIGHTS[kind]).fill(kind) : []));
 }
@@ -502,6 +648,22 @@ export function giveSip(game, to) {
 
 export const canDope = (game, player) => canAct(game) && !game.players[player].doped && isAlive(game.pigs[game.players[player].pig]);
 export const canAvenge = (game, player) => canAct(game) && !game.players[player].avenged && !isAlive(game.pigs[game.players[player].pig]);
+
+export const canCure = (game, player) => canAct(game) && !!game.pigs[game.players[player].pig].plague;
+
+export const hasPower = (game, player) => canDope(game, player) || canAvenge(game, player);
+
+// La medicina la beve chi lo ha scelto. Da astemi il maiale perde tempo in farmacia
+export function cure(game, player) {
+  if (!canCure(game, player)) return game;
+  const { pig } = game.players[player];
+  const { pos } = game.pigs[pig];
+  return {
+    ...drink(game, { [player]: CURE_SIPS }),
+    pigs: patchAt(game.pigs, pig, { plague: null, cured: true, pos: game.sober ? Math.max(0, pos - CURE_SIPS) : pos }),
+    log: [{ pig, type: 'cure' }],
+  };
+}
 
 // Un sorso e il maiale scatta, ma il traguardo si taglia solo correndo
 export function dope(game, player) {

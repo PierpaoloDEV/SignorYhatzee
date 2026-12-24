@@ -13,7 +13,7 @@ export default function SetupScreen({ state, onExit }) {
         subtitle={`Inserisci i giocatori (da ${MIN_PLAYERS} a ${MAX_PLAYERS})`}
         canStart={canStart}
         onStart={startGame}
-        hint="Gira la ruota e spera nella fortuna! 🍀"
+        hint="Apri la cassa e spera nella fortuna! 🍀"
       >
         <PlayerNames names={playerNames} onChange={setPlayerNames} min={MIN_PLAYERS} max={MAX_PLAYERS} />
       </SetupPanel>

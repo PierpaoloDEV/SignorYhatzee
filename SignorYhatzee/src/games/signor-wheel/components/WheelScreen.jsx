@@ -5,18 +5,42 @@ import GameHeader from '../../../components/GameHeader';
 import TurnBanner from '../../../components/TurnBanner';
 import TurnNote from '../../../components/TurnNote';
 import { useSound } from '../../../hooks/useSound';
+import { useSober } from '../../../utils/sober';
+import { CARDS_BEFORE } from '../hooks/useWheelGame';
+import { RARITIES, optionsFor } from '../options';
+import { SPIN_STYLE, tickTimes } from '../spin';
 import RulesInfo from './RulesInfo';
 
 const SWIPE_PX = 30;
 
-const Strip = memo(function Strip({ items }) {
-  return items.map((card, i) => (
-    <div key={i} className="wheel-card" style={{ '--card-color': card.color }}>
-      <span className="wheel-card-icon">{card.icon}</span>
-      <span className="wheel-card-label">{card.label}</span>
-    </div>
-  ));
+const JINGLE = ['legendary', 'special'];
+
+// La carta vinta ne ha sempre lo stesso numero dopo di sé. wonClass: come si illumina
+const Strip = memo(function Strip({ items, wonClass }) {
+  return items.map((card, i) => {
+    const covered = card.rarity === 'special';
+    return (
+      <div key={i} className={`wheel-card ${i === items.length - CARDS_BEFORE ? wonClass : ''}`} style={{ '--card-color': card.color }}>
+        <span className="wheel-card-icon">{covered ? '★' : card.icon}</span>
+        <span className="wheel-card-label">{covered ? 'Speciale' : card.label}</span>
+      </div>
+    );
+  });
 });
+
+// Cosa può uscire dalla cassa e quanto spesso
+function Odds() {
+  const options = optionsFor(useSober());
+  return (
+    <ul className="wheel-odds">
+      {Object.entries(RARITIES).map(([rarity, { name, color }]) => (
+        <li key={rarity} style={{ '--card-color': color }}>
+          {name} <b>{Math.round((options.filter((o) => o.rarity === rarity).length / options.length) * 100)}%</b>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 function ResultModal({ result, waitFor, onClose }) {
   const [rule, setRule] = useState('');
@@ -26,6 +50,7 @@ function ResultModal({ result, waitFor, onClose }) {
   return (
     <EventModal
       icon={result.icon}
+      label={RARITIES[result.rarity]?.name}
       title={result.label}
       text={result.text}
       color={result.color}
@@ -55,8 +80,9 @@ export default function WheelScreen({ state, onExit }) {
   const { name, color } = players[currentPlayerIndex];
   const swipeStart = useRef(null);
   const [leaving, setLeaving] = useState(false);
-  useSound(spinning, (on) => on && 'wheel');
-  useSound(eventModalOpen, (open) => open && 'ding');
+  useSound(rotation, (to, from) => spinning && tickTimes(from, to).map((at) => ['tick', at]));
+  useSound(eventModalOpen, (open) => open && (JINGLE.includes(activeResult?.rarity) ? 'yahtzee' : 'ding'));
+  const wonClass = (spinning && 'wheel-card--landing') || (eventModalOpen && 'wheel-card--won') || '';
 
   const handlePointerUp = (e) => {
     if (swipeStart.current !== null && Math.abs(e.clientX - swipeStart.current) > SWIPE_PX) spinWheel();
@@ -75,6 +101,7 @@ export default function WheelScreen({ state, onExit }) {
 
         <div
           className="wheel-window"
+          style={SPIN_STYLE}
           onPointerDown={(e) => { swipeStart.current = e.clientX; }}
           onPointerUp={handlePointerUp}
           onPointerCancel={() => { swipeStart.current = null; }}
@@ -83,13 +110,14 @@ export default function WheelScreen({ state, onExit }) {
             className={`wheel-strip ${spinning ? 'wheel-strip--spinning' : ''}`}
             style={{ transform: `translateX(-${rotation}px)` }}
           >
-            <Strip items={stripItems} />
+            <Strip items={stripItems} wonClass={wonClass} />
           </div>
         </div>
 
         <button className="btn btn-primary" onClick={spinWheel} disabled={eventModalOpen || spinning || !can('spinWheel')}>
-          {spinning ? '⏳ Gira...' : '🎡 Gira la ruota'}
+          {spinning ? '🔓 Si apre…' : '🔑 Apri la cassa'}
         </button>
+        <Odds />
       </main>
 
       {eventModalOpen && activeResult && <ResultModal result={activeResult} waitFor={can('closeEventModal') ? null : name} onClose={closeEventModal} />}

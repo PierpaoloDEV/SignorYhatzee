@@ -3,13 +3,12 @@ import { useAutosave, useSaved } from '../../../hooks/useAutosave';
 import { uniqueNames } from '../../../utils/players';
 import { useSober } from '../../../utils/sober';
 import { optionsFor } from '../options';
+import { CARD_WIDTH, REVEAL_MS, SPIN_MS, centerOf } from '../spin';
 
 const MAX_PLAYERS = 8;
 const MIN_PLAYERS = 2;
 const PAWN_COLORS = ['#ff4d4d', '#33cc33', '#3399ff', '#ffcc00', '#9933ff', '#ff9933', '#ff66b2', '#00cccc'];
-const ROLL_ANIM_MS = 4000;
-const CARD_WIDTH = 150; // px, come .wheel-card in signor-wheel.css
-const CARDS_BEFORE = 15; // carte tenute a sinistra di quella al centro
+export const CARDS_BEFORE = 15; // carte tenute a sinistra di quella al centro
 const SPIN_CARDS = 65; // carte che scorrono a ogni giro
 
 // Quelli in UNTIL_NEXT_TURN scadono quando torna il turno di chi li ha, e possono
@@ -19,9 +18,11 @@ const SINGLE_PLAYER_EFFECTS = ['snake', 'thumb'];
 
 const randomOption = (options) => options[Math.floor(Math.random() * options.length)];
 const randomStrip = (options, length) => Array.from({ length }, () => randomOption(options));
-const centerOf = (index) => index * CARD_WIDTH + CARD_WIDTH / 2;
 
-// Le partite salvate da versioni precedenti hanno un solo giocatore per effetto
+// Partite salvate da versioni precedenti: carte senza rarità e più larghe, un solo
+// giocatore per effetto
+const loadCard = (options, card) => options.find((o) => o.label === card.label) ?? card;
+const loadRotation = (rotation) => (Math.abs(rotation - centerOf(CARDS_BEFORE)) < CARD_WIDTH / 2 ? rotation : centerOf(CARDS_BEFORE));
 const loadEffects = (effects = {}) =>
   Object.fromEntries(Object.entries(effects).map(([type, holders]) => [type, [holders].flat()]));
 
@@ -34,10 +35,10 @@ export function useWheelGame() {
   const [players, setPlayers] = useState(saved.players || []);
   const [currentPlayerIndex, setCurrentPlayerIndex] = useState(saved.currentPlayerIndex || 0);
   const [spinning, setSpinning] = useState(false);
-  const [activeResult, setActiveResult] = useState(saved.activeResult || null);
+  const [activeResult, setActiveResult] = useState(() => saved.activeResult && loadCard(options, saved.activeResult));
   const [eventModalOpen, setEventModalOpen] = useState(saved.eventModalOpen || false);
-  const [rotation, setRotation] = useState(saved.rotation || centerOf(CARDS_BEFORE)); // spostamento della striscia, in px
-  const [stripItems, setStripItems] = useState(saved.stripItems || []);
+  const [rotation, setRotation] = useState(() => loadRotation(saved.rotation)); // spostamento della striscia, in px
+  const [stripItems, setStripItems] = useState(() => (saved.stripItems || []).map((card) => loadCard(options, card)));
   const [effects, setEffects] = useState(() => loadEffects(saved.effects)); // tipo di effetto -> indici dei giocatori
   const [nameChangedPlayers, setNameChangedPlayers] = useState(saved.nameChangedPlayers || []);
   const [customRules, setCustomRules] = useState(saved.customRules || []);
@@ -112,7 +113,7 @@ export function useWheelGame() {
       } else if (UNTIL_NEXT_TURN.includes(result.type)) {
         setEffects((prev) => ({ ...prev, [result.type]: [...(prev[result.type] ?? []), currentPlayerIndex] }));
       }
-    }, ROLL_ANIM_MS);
+    }, SPIN_MS + REVEAL_MS);
   };
 
   const closeEventModal = (eventData = null) => {

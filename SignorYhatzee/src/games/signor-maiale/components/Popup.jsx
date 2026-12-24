@@ -1,7 +1,7 @@
 import EventModal from '../../../components/EventModal';
 import Modal from '../../../components/Modal';
 import { DEATHS, disasterOf } from '../constants';
-import { DEATH_SIPS, deadStrays, ownersOf, pigOf, starterOf } from '../utils/engine';
+import { DEATH_SIPS, deadStrays, isAlive, ownersOf, pigOf } from '../utils/engine';
 
 const names = (game, indexes) => indexes.map((i) => game.players[i].name).join(', ');
 
@@ -53,7 +53,9 @@ const SipList = ({ game, sips }) => (
 
 function DisasterPopup({ game, popup, waitFor, onClose }) {
   const { icon, title, text } = disasterOf(popup.kind, game.sober);
-  const pigs = (type) => game.log.filter((l) => l.type === type).map((l) => pigOf(game, l.pig).name).join(', ');
+  const nameOf = (list) => list.map((l) => pigOf(game, l.pig).name).join(', ');
+  const pigs = (type) => nameOf(game.log.filter((l) => l.type === type));
+  const rose = nameOf(game.log.filter((l) => l.rose));
 
   return (
     <EventModal
@@ -66,6 +68,12 @@ function DisasterPopup({ game, popup, waitFor, onClose }) {
       waitFor={waitFor}
       onClose={onClose}
     >
+      {rose && <p className="event-text">🐖 Di nuovo in gara: {rose}</p>}
+      {popup.kind === 'swap' && (
+        <div className="sip-list">
+          {game.players.map((p) => isAlive(game.pigs[p.pig]) && <span key={p.name} className="sip">{p.name} → <b>{pigOf(game, p.pig).name}</b></span>)}
+        </div>
+      )}
       {pigs('zombie') && <p className="event-text">🧟 {pigs('zombie')}</p>}
       {pigs('death') && <p className="event-text">💀 {pigs('death')}</p>}
       {honorText(game) && <p className="event-text">{honorText(game)}</p>}
@@ -92,13 +100,26 @@ function GivePopup({ game, popup, waiting, onGive }) {
 
 // La prima finestra in coda
 export default function Popup({ state }) {
-  const { game, closePopup, giveSip, can } = state;
+  const { game, host, closePopup, giveSip, can } = state;
   const popup = game.queue[0];
-  const waitFor = can('closePopup') ? null : starterOf(game).name;
+  const waitFor = can('closePopup') ? null : host;
 
   if (popup.type === 'death') return <DeathPopup key={popup.pig} game={game} pig={popup.pig} waitFor={waitFor} onClose={closePopup} />;
   if (popup.type === 'give') return <GivePopup game={game} popup={popup} waiting={!can('giveSip')} onGive={giveSip} />;
   if (popup.type === 'disaster') return <DisasterPopup game={game} popup={popup} waitFor={waitFor} onClose={closePopup} />;
+  if (popup.type === 'reborn') {
+    const { name } = pigOf(game, popup.pig);
+    return (
+      <EventModal
+        icon="👻"
+        label="Reincarnazione"
+        title={`${game.players[popup.player].name} torna in gara!`}
+        text={`Lo spirito del suo vecchio maiale è entrato in ${name}, che era un randagio. Ora corre per ${game.players[popup.player].name}.`}
+        waitFor={waitFor}
+        onClose={closePopup}
+      />
+    );
+  }
   if (popup.type === 'strayWin') {
     return (
       <EventModal
