@@ -40,6 +40,12 @@ cd android
 Il file da installare è `android/app/build/outputs/apk/debug/app-debug.apk`.
 Per l'online, `VITE_BACKEND_URL` va impostato prima di `npm run build`.
 
+## GitHub Pages
+
+A ogni push su `dev` il workflow `.github/workflows/pages.yml` esegue i test, compila l'app e la pubblica.
+In Settings → Pages la sorgente deve essere "GitHub Actions".
+Per l'online serve la variabile Actions `VITE_BACKEND_URL` con l'indirizzo `https://` del server.
+
 ## Controlli
 
 - `npm test`: regole dei giochi e stato della partita

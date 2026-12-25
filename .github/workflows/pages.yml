@@ -1,0 +1,51 @@
+name: Pubblica su GitHub Pages
+
+on:
+  push:
+    branches: [dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: SignorYhatzee
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: SignorYhatzee/package-lock.json
+      - id: pages
+        uses: actions/configure-pages@v5
+      - run: npm ci
+      - run: npm test
+      # Il percorso base vale solo per Pages: l'app Android usa quello predefinito.
+      - run: npm run build -- --base="${{ steps.pages.outputs.base_path }}/"
+        env:
+          # Server del gioco online: Settings > Secrets and variables > Actions > Variables
+          VITE_BACKEND_URL: ${{ vars.VITE_BACKEND_URL }}
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: SignorYhatzee/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
