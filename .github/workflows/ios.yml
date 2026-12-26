@@ -1,0 +1,101 @@
+name: App iPhone
+
+# A ogni modifica della parte iOS controlla che l'app compili.
+# Lanciato a mano la firma e la carica su TestFlight.
+on:
+  push:
+    paths:
+      - .github/workflows/ios.yml
+      - SignorYhatzee/ios/**
+      - SignorYhatzee/capacitor.config.json
+      - SignorYhatzee/package-lock.json
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: SignorYhatzee
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Controlla i secrets
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          VITE_BACKEND_URL: ${{ vars.VITE_BACKEND_URL }}
+        run: |
+          ok=1
+          for name in ASC_KEY_P8 ASC_KEY_ID ASC_ISSUER_ID APPLE_TEAM_ID; do
+            [ -n "${!name}" ] || { echo "::error::Manca il secret $name"; ok=0; }
+          done
+          if [ -n "$ASC_KEY_P8" ] && ! printf '%s\n' "$ASC_KEY_P8" | openssl pkey -noout 2>/dev/null; then
+            echo "::error::ASC_KEY_P8 non è valido: incolla tutto il file .p8, comprese le righe BEGIN e END"
+            ok=0
+          fi
+          [ -n "$VITE_BACKEND_URL" ] || echo "::warning::Manca la variabile VITE_BACKEND_URL: l'online non funzionerà"
+          [ "$ok" = 1 ]
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: SignorYhatzee/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+        env:
+          VITE_BACKEND_URL: ${{ vars.VITE_BACKEND_URL }}
+      - run: npx cap sync ios
+
+      # Senza firma: quella per lo store la mette l'esportazione. Firmare già qui
+      # richiederebbe un iPhone registrato sull'account.
+      - name: Compila
+        run: |
+          xcodebuild -version
+          xcodebuild archive \
+            -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Firma e carica su TestFlight
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          umask 077
+          key="$RUNNER_TEMP/AuthKey.p8"
+          options="$RUNNER_TEMP/ExportOptions.plist"
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$ASC_KEY_P8" > "$key"
+          plutil -create xml1 "$options"
+          plutil -insert method -string app-store-connect "$options"
+          plutil -insert destination -string upload "$options"
+          plutil -insert signingStyle -string automatic "$options"
+          plutil -insert teamID -string "$APPLE_TEAM_ID" "$options"
+          plutil -insert manageAppVersionAndBuildNumber -bool NO "$options"
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -exportOptionsPlist "$options" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$key" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
