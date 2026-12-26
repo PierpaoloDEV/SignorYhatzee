@@ -19,6 +19,7 @@ const EFFECTS = [
   { type: 'pasta', title: '🍝 Maledizione della Pasta', text: 'Chi pesca "Pasta" deve inserire almeno un formato di pasta in ogni frase che pronuncia, fino al suo prossimo turno. Chi sbaglia o dimentica di dirlo, beve!',
     sober: "Chi pesca \"Pasta\" deve inserire almeno un formato di pasta in ogni frase che pronuncia, fino al suo prossimo turno." },
 ];
+const BONUS = { title: '🎁 Cassa bonus', text: 'Ogni tanto, insieme alla carta, esce anche un\'altra cassa. Chi la trova la dà a chi vuole, anche a se stesso: chi la riceve la apre subito, poi si riprende il giro da dove si era.' };
 const CUSTOM_RULE = { title: '📜 Crea Regola', text: 'Chi pesca "Regola" può inventare una qualsiasi penalità e scriverla nel popup. La regola rimarrà attiva per tutto il resto della partita!' };
 
 export default function RulesInfo({ state }) {
@@ -47,7 +48,7 @@ export default function RulesInfo({ state }) {
         </>
       )}
       <h3 className="section-title">Regole speciali</h3>
-      <InfoList items={[...forMode(EFFECTS, sober), CUSTOM_RULE]} />
+      <InfoList items={[...forMode(EFFECTS, sober), BONUS, CUSTOM_RULE]} />
     </InfoButton>
   );
 }

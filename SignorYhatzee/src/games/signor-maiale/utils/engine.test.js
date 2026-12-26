@@ -552,7 +552,7 @@ it('ogni corsa casuale finisce, con sorsi coerenti', () => {
     let game = newRace({ playerNames: Array.from({ length: count }, (_, j) => `G${j}`), pigCount, finish });
     while (game.screen === 'pick') game = pickPig(game, pick(pigCount));
     for (let step = 0; game.screen !== 'over'; step++) {
-      expect(step).toBeLessThan(1000);
+      if (step >= 1000) throw new Error('la corsa non finisce'); // un expect a ogni passo sarebbe lento
       const player = pick(count);
       if (game.queue[0]?.type === 'give') game = giveSip(game, pick(count));
       else if (game.queue.length > 0) game = closePopup(game);

@@ -9,7 +9,10 @@ export const RARITIES = {
   special: { name: '★ Speciale', color: '#ffc94d' }, // sulla striscia resta coperta
 };
 
-// Le carte della ruota: hanno tutte la stessa probabilità, le rarità alte escono
+// Quanto spesso, insieme a una carta qualsiasi, c'è anche un'altra cassa da dare a chi si vuole
+export const BONUS_CHANCE = 0.07;
+
+// Le carte della cassa: hanno tutte la stessa probabilità, le rarità alte escono
 // meno perché hanno meno carte. `sips` è chi beve di sicuro, vedi plannedSips. `sober` è la versione per astemi.
 const ALL_OPTIONS = [
   { label: 'Bevi 1', sips: { me: 1 }, rarity: 'common', icon: '🍺', text: 'Bevi 1 sorso!',

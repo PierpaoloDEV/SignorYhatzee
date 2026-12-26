@@ -253,6 +253,14 @@ const RECIPES = {
 
   // Gli altri giochi
   tick: (s) => clack(s, 0, 0.4, 1.25),
+  // Signor Case: chiave, ganci, coperchio, luce. A tempo con OPEN_MS
+  unlock: (s) => {
+    [0, 0.09, 0.2].forEach((at, i) => clack(s, at, 0.25, 1.6 + i * 0.3));
+    [0.4, 0.47].forEach((at) => { clack(s, at, 0.6, 0.7); s.bell(NOTE.G4 * 1.5, { at, dur: 0.18, vol: 0.1 }); });
+    s.noise({ at: 0.52, dur: 0.75, vol: 0.35, attack: 0.3, filters: [{ f: [350, 2600], q: 1.5 }] });
+    thump(s, 0.98, 0.35);
+    [NOTE.G5, NOTE.C6].forEach((f, i) => s.bell(f, { at: 1 + i * 0.09, dur: 0.6, vol: 0.12, parts: [1, 2] }));
+  },
   ding: ({ bell }) => bell(NOTE.E6, { dur: 1, vol: 0.24, parts: [1, 2, 3] }),
   trombone: ({ tone }) => [[233, 0, 0.3], [220, 0.34, 0.3], [208, 0.68, 0.3], [[196, 185], 1.02, 1]].forEach(([f, at, dur], i) =>
     tone(f, { at, dur, vol: 0.34, type: 'sawtooth', attack: 0.04, hold: dur * 0.6, vibrato: i === 3 ? [6, 55] : undefined, filters: [{ type: 'lowpass', f: [450, 1500, 500], q: 2 }] })),
@@ -285,12 +293,12 @@ const RECIPES = {
 // Correzioni di volume, misurate: senza, un'esplosione coprirebbe tutto e il vento non si sentirebbe
 const LEVELS = {
   dice: 2.1, tap: 2.2, turn: 1.25, drink: 1.8, drip: 1.6, start: 1.4, gallop: 1.7, finish: 2.1, oink: 3.2, fart: 0.7, explosion: 0.42,
-  shot: 0.5, ufo: 0.9, howl: 0.8, cough: 3.2, slot: 1.7, wind: 2.6, zombie: 2.6, step: 3, psst: 1.3, gong: 0.9, yes: 1.2,
+  shot: 0.5, ufo: 0.9, howl: 0.8, cough: 3.2, slot: 1.7, wind: 2.6, zombie: 2.6, step: 3, psst: 1.3, gong: 0.9, yes: 1.2, unlock: 1.6,
 };
 
 // Quanto vibra il telefono, in millesimi: gli altri suoni non vibrano
 const VIBRATIONS = {
-  tap: 20, turn: 200, ding: 60, drink: 60, win: 300, yahtzee: 300, gong: 150, no: 100, pop: 50,
+  tap: 20, turn: 200, ding: 60, unlock: 120, drink: 60, win: 300, yahtzee: 300, gong: 150, no: 100, pop: 50,
   squeal: 80, explosion: 350, shot: 120, bolt: 250, roar: 200, fall: 120, howl: 150, wind: 250, wave: 250, zombie: 200, siren: 150, rewind: 200, slot: 60, cough: 80,
 };
 

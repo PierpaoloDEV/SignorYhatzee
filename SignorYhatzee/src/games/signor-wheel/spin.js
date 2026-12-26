@@ -1,12 +1,15 @@
-// La striscia scorre come nell'apertura di una cassa: parte veloce e si trascina
-// sulle ultime carte. Grafica e ticchettio usano gli stessi numeri.
-export const CARD_WIDTH = 128; // px
+// Come nell'apertura di una cassa: prima si sblocca e si alza il coperchio, poi la
+// striscia parte veloce e si trascina sulle ultime carte. Grafica e suoni usano gli stessi numeri.
+export const CARD_WIDTH = 112; // px
+export const OPEN_MS = 1500; // ganci, coperchio, luce
 export const SPIN_MS = 6000;
 export const REVEAL_MS = 800; // la carta vinta si illumina, poi si apre la finestra
-const CURVE = [0.12, 0.5, 0.3, 1];
+export const TOTAL_MS = OPEN_MS + SPIN_MS + REVEAL_MS;
+const CURVE = [0.08, 0.6, 0.15, 1];
 
 export const SPIN_STYLE = {
   '--card-width': `${CARD_WIDTH}px`,
+  '--open': `${OPEN_MS}ms`,
   '--spin': `${SPIN_MS}ms`,
   '--reveal': `${REVEAL_MS}ms`,
   '--curve': `cubic-bezier(${CURVE})`,
@@ -27,11 +30,11 @@ function timeOf(progress) {
   return bezier(x1, x2, low);
 }
 
-/** Secondi in cui il bordo di una carta passa sotto l'indicatore, andando da `from` a `to` */
+/** Secondi, da quando si apre la cassa, in cui il bordo di una carta passa sotto l'indicatore, andando da `from` a `to` */
 export function tickTimes(from, to) {
   const ticks = [];
   for (let edge = (Math.floor(from / CARD_WIDTH) + 1) * CARD_WIDTH; edge < to; edge += CARD_WIDTH) {
-    ticks.push((timeOf((edge - from) / (to - from)) * SPIN_MS) / 1000);
+    ticks.push((OPEN_MS + timeOf((edge - from) / (to - from)) * SPIN_MS) / 1000);
   }
   return ticks;
 }

@@ -1,5 +1,5 @@
 /* Solo la cassa: il resto dello stile è in App.css. Misure e tempi (--card-width,
-   --spin, --reveal, --curve) arrivano da spin.js. */
+   --open, --spin, --reveal, --curve) arrivano da spin.js. */
 .wheel-window {
   position: relative;
   width: 100%;
@@ -10,9 +10,9 @@
   border-radius: var(--radius);
   background: linear-gradient(#0a0c11, #171a21 50%, #0a0c11);
   box-shadow: var(--shadow), inset 0 0 24px #000;
-  touch-action: pan-y;
   user-select: none;
 }
+.wheel-window--closed { cursor: pointer; }
 
 /* Le carte entrano ed escono dal buio */
 .wheel-window::before {
@@ -24,8 +24,7 @@
   pointer-events: none;
 }
 /* Indicatore al centro */
-.wheel-window::after {
-  content: '';
+.wheel-pointer {
   position: absolute;
   inset: 0 calc(50% - 1px);
   z-index: 2;
@@ -40,7 +39,41 @@
   display: flex;
   will-change: transform;
 }
-.wheel-strip--spinning { transition: transform var(--spin) var(--curve); }
+.wheel-strip--spinning { transition: transform var(--spin) var(--curve) var(--open); }
+.wheel-window--closed :is(.wheel-strip, .wheel-pointer) { visibility: hidden; }
+/* Aperta la cassa, il pannello con le carte si spalanca dal centro */
+.wheel-window--opening .wheel-strip { animation: wheel-strip-in .35s calc(var(--open) - .25s) ease-out backwards; }
+.wheel-window--opening .wheel-pointer { animation: wheel-pointer-in .35s calc(var(--open) - .1s) ease-out backwards; }
+@keyframes wheel-strip-in { from { opacity: 0; clip-path: inset(50% -100vw); } to { clip-path: inset(0 -100vw); } }
+@keyframes wheel-pointer-in { from { opacity: 0; transform: scaleY(0); } }
+
+/* La cassa cade sul tavolo; poi scattano i ganci, si alza il coperchio e ci si entra dentro */
+.wheel-case { position: absolute; inset: 0; z-index: 3; width: 100%; height: 100%; padding: 8px 0 4px; overflow: visible; animation: wheel-case-drop .55s cubic-bezier(.5, 0, .9, .6); }
+.wheel-case * { transform-box: fill-box; }
+.wheel-case-light { opacity: 0; transform-origin: 50% 100%; }
+.wheel-case-lid { transform-origin: 50% 0; }
+.wheel-case-latches { transform-origin: 50% 0; }
+.wheel-window--opening .wheel-case { animation: wheel-case-in var(--open) ease-in forwards; }
+.wheel-window--opening .wheel-case-latches { animation: wheel-latches calc(var(--open) * .35) ease-in forwards; }
+.wheel-window--opening .wheel-case-lid { animation: wheel-lid calc(var(--open) * .35) calc(var(--open) * .35) cubic-bezier(.3, 0, .3, 1.3) forwards; }
+.wheel-window--opening .wheel-case-light { animation: wheel-light calc(var(--open) * .45) calc(var(--open) * .4) ease-out forwards; }
+@keyframes wheel-case-drop {
+  0% { transform: translateY(-120%) rotate(-7deg); }
+  60% { transform: none; animation-timing-function: ease-out; }
+  75% { transform: translateY(-7%) rotate(1.5deg); animation-timing-function: ease-in; }
+  100% { transform: none; }
+}
+@keyframes wheel-case-in {
+  0%, 30% { transform: none; }
+  8%, 22% { transform: rotate(-1.5deg); }
+  15%, 27% { transform: rotate(1.5deg); }
+  70% { transform: scale(1.06); opacity: 1; }
+  100% { transform: scale(2.6) translateY(4%); opacity: 0; }
+}
+@keyframes wheel-latches { 60% { transform: none; opacity: 1; } 100% { transform: translateY(45px) rotate(12deg); opacity: 0; } }
+/* Negativo: il coperchio si ribalta all'indietro e se ne vede il sotto */
+@keyframes wheel-lid { to { transform: scaleY(-1.15); } }
+@keyframes wheel-light { from { transform: scaleY(0); } to { opacity: 1; } }
 
 .wheel-card {
   width: calc(var(--card-width) - 6px);
@@ -55,10 +88,10 @@
     linear-gradient(#3a3f4b, #23262e 60%, color-mix(in srgb, var(--card-color) 40%, #23262e));
 }
 .wheel-card-icon { flex: 1; display: grid; place-items: center; color: var(--card-color); font-size: 3.2rem; line-height: 1; }
-.wheel-card-label { padding: 5px 6px; background: rgb(0 0 0 / .35); font-size: .72rem; font-weight: 700; line-height: 1.2; text-align: left; text-transform: uppercase; white-space: nowrap; }
+.wheel-card-label { min-height: calc(2.4em + 10px); display: flex; align-items: center; padding: 5px 6px; background: rgb(0 0 0 / .35); font-size: .72rem; font-weight: 700; line-height: 1.2; text-align: left; text-transform: uppercase; }
 
 /* Appena la striscia si ferma la carta vinta si illumina */
-.wheel-card--landing { animation: wheel-won var(--reveal) var(--spin) ease-out forwards; }
+.wheel-card--landing { animation: wheel-won var(--reveal) calc(var(--open) + var(--spin)) ease-out forwards; }
 .wheel-card--won { z-index: 1; transform: scale(1.08); box-shadow: 0 0 26px 4px var(--card-color); }
 @keyframes wheel-won {
   40% { transform: scale(1.14); box-shadow: 0 0 44px 12px var(--card-color); }
@@ -68,6 +101,7 @@
 /* Cosa può uscire */
 .wheel-odds { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; color: var(--muted); font-size: .8rem; list-style: none; }
 .wheel-odds li::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 2px; background: var(--card-color); }
+.wheel-odds .wheel-odds-bonus::before { display: none; }
 .wheel-odds b { color: var(--text); }
 
 /* La carta in grande, coi raggi del colore della sua rarità dietro all'icona */
@@ -90,7 +124,9 @@
   mask: radial-gradient(closest-side, #000 35%, transparent);
   animation: wheel-rays 14s linear infinite;
 }
-[data-game="wheel"] .event-icon { margin: 10px auto; font-size: 5.5rem; animation: wheel-reveal .6s cubic-bezier(.2, 1.5, .5, 1); }
+[data-game="wheel"] .event-icon { margin: 10px auto; font-size: 5.5rem; animation: wheel-reveal .7s cubic-bezier(.2, 1.5, .5, 1), wheel-inspect 5s .7s ease-in-out infinite; }
 [data-game="wheel"] .event-label { color: color-mix(in srgb, var(--modal-color) 70%, #fff); font-size: .85rem; font-weight: 800; }
-@keyframes wheel-reveal { from { opacity: 0; transform: scale(.3) rotate(-12deg); } }
+@keyframes wheel-reveal { from { opacity: 0; transform: scale(.2) rotateY(-1turn); } }
+/* Il premio gira piano, come quando lo si guarda da vicino */
+@keyframes wheel-inspect { 25% { transform: perspective(400px) rotateY(32deg); } 75% { transform: perspective(400px) rotateY(-32deg); } }
 @keyframes wheel-rays { to { transform: rotate(1turn); } }
