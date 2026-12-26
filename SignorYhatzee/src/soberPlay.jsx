@@ -1,11 +1,14 @@
 import { fireEvent } from '@testing-library/react';
 import { expect } from 'vitest';
+import { getGame } from './games/catalog';
 import { LOADERS } from './games/screens';
 import { SoberContext } from './utils/sober';
 
 // Solo per i test: gioca partite intere, e da astemi controlla che non si parli mai di alcol
 export const ALCOHOL = /\bbev|\bber(e|rà|ranno)\b|sors[oi]|alcol|\bshot\b|birr|brind|ubriac|drink|🍺|🍻|🥂|🥃|🍷/i;
 export const NAMES = ['Ada', 'Bob', 'Carla'];
+// Nella stanza ci sono sempre tutti, ma se il gioco è per due la terza persona guarda
+export const playersOf = (id) => NAMES.slice(0, getGame(id).maxPlayers);
 
 export async function gameScreen(id, sober) {
   const { default: Screen } = await LOADERS[id]();
@@ -17,7 +20,7 @@ export const soberGame = (id) => gameScreen(id, true);
 export const fakeAnimations = () => { Element.prototype.animate = () => ({ cancel() {} }); };
 
 // Partite sempre uguali: di solito si tocca il tasto principale, ogni tanto uno a caso
-const LEAVES = /nuova partita|ricomincia|abbandona|giocatori|home|termina|altri giochi|altro gioco|rimuovi/i;
+const LEAVES = /nuova partita|ricomincia|abbandona|giocatori|home|termina|altri giochi|altro gioco|rimuovi|arrendo|patta/i;
 const labelOf = (b) => `${b.textContent} ${b.title} ${b.getAttribute('aria-label') ?? ''}`;
 
 export function fixedRandom(seed) { // mulberry32

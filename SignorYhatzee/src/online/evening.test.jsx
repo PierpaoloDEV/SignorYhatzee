@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { GAMES } from '../games/catalog';
 import { BASE, FINISH, newGame } from '../games/signor-ludo/utils/engine';
-import { NAMES, fakeAnimations, fixedRandom, gameScreen, tapSomething } from '../soberPlay';
+import { NAMES, playersOf, fakeAnimations, fixedRandom, gameScreen, tapSomething } from '../soberPlay';
 import { NEW_EVENING, awardsOf, gamesDone, record, standings, withPlaces } from './evening';
 import { openTestRoom } from './testRoom';
 
@@ -46,7 +46,7 @@ it.each(GAMES.map((g) => [g.name, g.id]))('%s racconta alla serata sorsi e class
   const Game = await gameScreen(id, false);
   vi.spyOn(Math, 'random').mockImplementation(fixedRandom(3));
   const results = [];
-  const room = openTestRoom(Game, NAMES, undefined, (r) => results.push(r));
+  const room = openTestRoom(Game, NAMES, { playerNames: playersOf(id) }, (r) => results.push(r));
   fireEvent.click(room.boxes[0].querySelector('.panel > .btn-primary'));
   room.settle();
   for (let i = 0; i < 80 && !results.at(-1)?.over; i++) {
@@ -56,7 +56,7 @@ it.each(GAMES.map((g) => [g.name, g.id]))('%s racconta alla serata sorsi e class
   }
   const last = results.at(-1);
   expect(results[0]).toBe(null);
-  expect(last.players.map((p) => p.name).sort()).toEqual(NAMES);
+  expect(last.players.map((p) => p.name).sort()).toEqual(playersOf(id));
   expect(last.players.every((p) => Number.isInteger(p.sips))).toBe(true);
   expect(results.some((r) => r?.players.some((p) => p.sips > 0))).toBe(true);
   if (last.over && last.players[0].place) expect(last.players.some((p) => p.place === 1)).toBe(true);

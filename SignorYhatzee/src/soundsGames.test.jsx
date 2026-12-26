@@ -14,10 +14,12 @@ const EXPECTED = {
   yahtzee: ['dice', 'drink', 'win'],
   drago: ['dice', 'roar', 'trombone', 'drink', 'step', 'finish', 'win'],
   ludo: ['dice', 'step', 'pop', 'finish', 'drink', 'win'],
-  wheel: ['tick', 'ding', 'yahtzee'],
+  wheel: ['unlock', 'tick', 'ding', 'yahtzee'],
   maiale: ['oink', 'start', 'gallop', 'squeal', 'trombone', 'drink', 'finish', 'win'],
   quest: ['psst', 'gong', 'yes', 'drink', 'win'],
   personaggio: ['psst', 'yes', 'no', 'drink', 'finish', 'win'],
+  scacco: ['step', 'pop', 'ding', 'drink'],
+  roulette: ['tick', 'unlock', 'pop', 'shot', 'bolt', 'gong', 'drink', 'win'],
 };
 const MATCHES = 8;
 const STEPS = 1500;
@@ -37,7 +39,8 @@ it.each(GAMES.map((g) => [g.name, g.id]))('%s suona per tutta la partita', async
     fireEvent.click(container.querySelector('.panel > .btn-primary'));
     for (let i = 0; i < STEPS && missing().length > 0 && !container.textContent.includes('Rivincita'); i++) {
       tapSomething(container, i);
-      act(() => vi.advanceTimersByTime(4000));
+      // A passi, se no le scene brevi passano senza mai comparire
+      for (let s = 0; s < 4; s++) act(() => vi.advanceTimersByTime(1000));
     }
     unmount();
   }

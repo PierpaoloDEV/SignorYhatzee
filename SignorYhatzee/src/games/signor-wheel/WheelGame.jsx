@@ -4,11 +4,11 @@ import SetupScreen from './components/SetupScreen';
 import WheelScreen from './components/WheelScreen';
 import './signor-wheel.css';
 
-// Online gioca chi è di turno
+// Online gioca chi è di turno, o chi ha ricevuto la cassa bonus
 const RULES = {
   loose: ['changeSips'],
-  who: ({ players, currentPlayerIndex }, action, args) =>
-    (action === 'changeSips' ? players[args[0]]?.name : ['spinWheel', 'closeEventModal'].includes(action) ? players[currentPlayerIndex]?.name : undefined),
+  who: ({ players, opener }, action, args) =>
+    (action === 'changeSips' ? players[args[0]]?.name : ['spinWheel', 'closeEventModal', 'giveCase'].includes(action) ? players[opener]?.name : undefined),
   // Non finisce mai: alla serata porta solo i sorsi
   result: ({ phase, players, drunk }) =>
     (phase === 'setup' ? null : { over: false, players: players.map(({ name }, i) => ({ name, sips: drunk[i] ?? 0 })) }),

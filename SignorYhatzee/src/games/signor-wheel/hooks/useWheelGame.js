@@ -3,8 +3,8 @@ import { useAutosave, useSaved } from '../../../hooks/useAutosave';
 import { uniqueNames } from '../../../utils/players';
 import { addSips, changeSip, cleanSips } from '../../../utils/sips';
 import { useSober } from '../../../utils/sober';
-import { optionsFor } from '../options';
-import { CARD_WIDTH, REVEAL_MS, SPIN_MS, centerOf } from '../spin';
+import { BONUS_CHANCE, optionsFor } from '../options';
+import { CARD_WIDTH, TOTAL_MS, centerOf } from '../spin';
 
 const MAX_PLAYERS = 8;
 const MIN_PLAYERS = 2;
@@ -35,6 +35,11 @@ export function useWheelGame() {
   const [playerNames, setPlayerNames] = useState(saved.playerNames || ['', '']);
   const [players, setPlayers] = useState(saved.players || []);
   const [currentPlayerIndex, setCurrentPlayerIndex] = useState(saved.currentPlayerIndex || 0);
+  const [bonus, setBonus] = useState(saved.bonus || false); // con la carta è uscita anche un'altra cassa
+  const [giving, setGiving] = useState(saved.giving || false); // si sta scegliendo a chi darla
+  const [guest, setGuest] = useState(saved.guest ?? null); // chi l'ha ricevuta, e adesso la apre
+  const [fresh, setFresh] = useState(saved.fresh || []); // effetti che il prossimo di turno ha appena preso da una cassa bonus
+  const opener = guest ?? currentPlayerIndex;
   const [spinning, setSpinning] = useState(false);
   const [activeResult, setActiveResult] = useState(() => saved.activeResult && loadCard(options, saved.activeResult));
   const [eventModalOpen, setEventModalOpen] = useState(saved.eventModalOpen || false);
@@ -49,13 +54,17 @@ export function useWheelGame() {
   useEffect(() => () => clearTimeout(spinTimer.current), []);
 
   useAutosave('wheel', {
-    phase, playerNames, players, currentPlayerIndex, activeResult, eventModalOpen,
+    phase, playerNames, players, currentPlayerIndex, bonus, giving, guest, fresh, activeResult, eventModalOpen,
     rotation, stripItems, effects, nameChangedPlayers, customRules, drunk,
   }, { playing: phase !== 'setup', busy: spinning });
 
   const clearTable = () => {
     clearTimeout(spinTimer.current); // un giro ancora in corso non vale più
     setCurrentPlayerIndex(0);
+    setBonus(false);
+    setGiving(false);
+    setGuest(null);
+    setFresh([]);
     setSpinning(false);
     setActiveResult(null);
     setEventModalOpen(false);
@@ -81,14 +90,17 @@ export function useWheelGame() {
     setPhase('setup');
   };
 
+  const nextIndex = (currentPlayerIndex + 1) % players.length;
+
   const spinWheel = () => {
-    if (eventModalOpen || spinning || players.length === 0) return;
+    if (eventModalOpen || giving || spinning || players.length === 0) return;
 
     // Mai lo stesso risultato due volte di fila
     let result;
     do {
       result = randomOption(options);
     } while (result.label === activeResult?.label);
+    const withBonus = Math.random() > 1 - BONUS_CHANCE;
 
     // Le nuove carte si accodano a quelle visibili, così l'animazione parte fluida
     const winningIndex = stripItems.length + SPIN_CARDS;
@@ -107,16 +119,18 @@ export function useWheelGame() {
       setRotation(target - dropped * CARD_WIDTH);
       setSpinning(false);
       setActiveResult(result);
+      setBonus(withBonus);
       setEventModalOpen(true);
 
       if (result.type === 'nameChange') {
-        setNameChangedPlayers((prev) => [...new Set([...prev, currentPlayerIndex])]);
+        setNameChangedPlayers((prev) => [...new Set([...prev, opener])]);
       } else if (SINGLE_PLAYER_EFFECTS.includes(result.type)) {
-        setEffects((prev) => ({ ...prev, [result.type]: [currentPlayerIndex] }));
+        setEffects((prev) => ({ ...prev, [result.type]: [opener] }));
       } else if (UNTIL_NEXT_TURN.includes(result.type)) {
-        setEffects((prev) => ({ ...prev, [result.type]: [...(prev[result.type] ?? []), currentPlayerIndex] }));
+        setEffects((prev) => ({ ...prev, [result.type]: [...new Set([...(prev[result.type] ?? []), opener])] }));
+        if (guest === nextIndex) setFresh((prev) => [...prev, result.type]);
       }
-    }, SPIN_MS + REVEAL_MS);
+    }, TOTAL_MS);
   };
 
   // eventData: { customRule, sips }, la regola inventata e chi ha bevuto
@@ -126,24 +140,36 @@ export function useWheelGame() {
 
     const customRule = eventData?.customRule;
     if (typeof customRule === 'string') { // può arrivare da un altro telefono
-      const { name, color } = players[currentPlayerIndex];
+      const { name, color } = players[opener];
       setCustomRules((prev) => [...prev, { rule: customRule.slice(0, 300), author: name, color }]);
     }
 
-    const nextIndex = (currentPlayerIndex + 1) % players.length;
+    if (bonus) { // il turno passa solo dopo l'altra cassa
+      setBonus(false);
+      setGiving(true);
+      return;
+    }
+    setGuest(null);
+    setFresh([]);
     setEffects((prev) => Object.fromEntries(
       Object.entries(prev).map(([type, holders]) =>
-        [type, UNTIL_NEXT_TURN.includes(type) ? holders.filter((i) => i !== nextIndex) : holders]),
+        [type, UNTIL_NEXT_TURN.includes(type) && !fresh.includes(type) ? holders.filter((i) => i !== nextIndex) : holders]),
     ));
     setCurrentPlayerIndex(nextIndex);
   };
 
+  const giveCase = (player) => {
+    if (!giving || !players[player]) return;
+    setGiving(false);
+    setGuest(player);
+  };
+
   return {
-    phase, playerNames, setPlayerNames, players, currentPlayerIndex,
+    phase, playerNames, setPlayerNames, players, currentPlayerIndex, giving, guest, opener,
     spinning, rotation, activeResult, eventModalOpen, stripItems,
     effects, nameChangedPlayers, customRules, drunk,
     changeSips: (player, delta) => setDrunk((d) => changeSip(d, player, delta, players.length)),
-    startGame, spinWheel, closeEventModal, resetGame,
+    startGame, spinWheel, closeEventModal, giveCase, resetGame,
     MAX_PLAYERS, MIN_PLAYERS,
   };
 }

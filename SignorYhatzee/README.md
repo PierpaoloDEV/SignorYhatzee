@@ -1,6 +1,6 @@
 # Signor Yahtzee
 
-Giochi da tavolo alcolici per il telefono: Yahtzee, Drago, Ludo, Wheel, Maiale (la corsa dei maiali), Quest (missioni segrete) e Personaggio (indovina chi sei).
+Giochi da tavolo alcolici per il telefono: Yahtzee, Drago, Ludo, Case (le casse da aprire, nel codice `wheel`), Maiale (la corsa dei maiali), Quest (missioni segrete), Personaggio (indovina chi sei), Scacco (scacchi e dama, in due) e Roulette (la roulette russa, ma con una papera).
 Si gioca su un telefono solo o online, ognuno col suo.
 Dalla home si può accendere la modalità astemio: stessi giochi, senza le regole sul bere (vedi `src/utils/sober.js`).
 I suoni sono generati dal codice, senza file audio (`src/utils/sounds.js`): con l'app avviata si ascoltano tutti su `/suoni.html`.

@@ -1,0 +1,104 @@
+/* Solo scacchiera e pezzi: il resto dello stile è in App.css. */
+.scacco-screen .app-main { gap: 10px; }
+
+.scacco-board {
+  width: min(100%, 100vh - 330px, 520px);
+  min-width: min(100%, 300px);
+  aspect-ratio: 1;
+  display: grid;
+  grid-template: repeat(8, 1fr) / repeat(8, 1fr);
+  container-type: inline-size;
+  border: 4px solid #5b3417;
+  border-radius: 6px;
+  background: #5b3417;
+  touch-action: manipulation;
+}
+.scacco-square {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: none;
+  background: #ecd3a8;
+}
+.scacco-square--dark { background: #b07b4a; }
+.scacco-square--last { box-shadow: inset 0 0 0 100px rgb(250 204 21 / .3); }
+.scacco-square--on { box-shadow: inset 0 0 0 100px rgb(34 197 94 / .55); }
+.scacco-square--check { background: radial-gradient(circle, #ef4444 35%, #b91c1c 100%); }
+.scacco-square--must { box-shadow: inset 0 0 0 .8cqw #22c55e; }
+.scacco-square--step::after, .scacco-square--eat::after {
+  content: '';
+  position: absolute;
+  inset: 34%;
+  border-radius: 50%;
+  background: rgb(21 128 61 / .75);
+}
+.scacco-square--eat::after { inset: 4%; border: .9cqw solid rgb(220 38 38 / .85); background: none; }
+.scacco-square:focus-visible { z-index: 2; outline-offset: -3px; }
+.scacco-row, .scacco-col { position: absolute; color: rgb(59 32 12 / .75); font-size: 2.4cqw; font-weight: 700; line-height: 1; }
+.scacco-row { top: 3%; left: 4%; }
+.scacco-col { right: 5%; bottom: 3%; }
+
+.scacco-square > span:not(.scacco-row, .scacco-col, .scacco-boom) { position: absolute; inset: 0; z-index: 1; }
+.scacco-slide { animation: scacco-slide .28s ease-out; }
+@keyframes scacco-slide { from { transform: translate(calc(var(--dx) * 100%), calc(var(--dy) * 100%)); z-index: 3; } }
+.scacco-boom {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  font-size: 9cqw;
+  line-height: 1;
+  opacity: 0;
+  pointer-events: none;
+  animation: scacco-boom .9s .2s ease-out;
+}
+@keyframes scacco-boom { 0% { opacity: 1; transform: scale(.4); } 50% { opacity: 1; transform: scale(1.5) rotate(-15deg); } 100% { opacity: 0; transform: translateY(-120%) scale(1.2) rotate(15deg); } }
+
+/* Pezzi */
+.piece { display: block; width: 100%; height: 100%; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+.piece--w { --piece: #fffaf0; --edge: #3b2417; fill: var(--piece); stroke: var(--edge); }
+.piece--b { --piece: #33272b; --edge: #f7e6c8; fill: var(--piece); stroke: var(--edge); }
+.piece--b { stroke-width: 1.2; }
+.piece-line, .piece-cross { fill: none; }
+.piece-cross { stroke-width: 2.6; }
+.piece--b .piece-cross { stroke: var(--piece); }
+.piece-mark { fill: var(--edge); stroke: none; }
+.piece-inner { opacity: .85; stroke-width: 1; }
+.piece-crown { fill: #fbbf24; stroke: #78350f; stroke-width: 1.4; }
+
+/* Giocatori */
+.scacco-player {
+  width: 100%;
+  max-width: 520px;
+  min-height: 38px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px;
+  border: 2px solid var(--line);
+  border-radius: 20px;
+  background: var(--fill);
+}
+.scacco-player--on { border-color: var(--accent); box-shadow: 0 0 12px rgb(var(--accent-rgb) / .35); }
+.scacco-player strong { flex-shrink: 0; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scacco-player > b { flex-shrink: 0; margin-left: auto; }
+.scacco-disc { width: 14px; height: 14px; flex-shrink: 0; border: 2px solid #f7e6c8; border-radius: 50%; background: #33272b; }
+.scacco-disc--w { background: #fffaf0; }
+/* Tanti pezzi si accavallano, senza allungare la riga */
+.scacco-taken { min-width: 0; display: flex; padding: 2px 4px; border-radius: 8px; background: #b07b4a; }
+.scacco-taken:empty { display: none; }
+.scacco-taken .piece { width: 20px; height: 20px; flex: 0 1 20px; min-width: 6px; overflow: visible; }
+
+.scacco-message { min-height: 3em; display: flex; flex-direction: column; justify-content: center; text-align: center; line-height: 1.5; }
+.scacco-message--news { animation: scacco-news .35s cubic-bezier(.34, 1.56, .64, 1); }
+.scacco-message strong { color: var(--gold); }
+@keyframes scacco-news { from { transform: scale(.7); opacity: 0; } }
+.scacco-actions { max-width: 520px; gap: 8px; }
+.scacco-actions .btn { min-height: 42px; flex: 1 1 auto; white-space: nowrap; padding: 6px 10px; font-size: .85rem; }
+.scacco-end { max-width: 520px; text-align: center; }
+
+.scacco-promotions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.scacco-promotion .piece { height: auto; aspect-ratio: 1; }
+.scacco-promotion { min-width: 0; padding: 6px 2px; border: 2px solid var(--line); border-radius: var(--radius); background: #b07b4a; font-size: .8rem; font-weight: 700; }
