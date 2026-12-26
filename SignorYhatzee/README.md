@@ -4,7 +4,7 @@ Giochi da tavolo alcolici per il telefono: Yahtzee, Drago, Ludo, Wheel, Maiale (
 Si gioca su un telefono solo o online, ognuno col suo.
 Dalla home si può accendere la modalità astemio: stessi giochi, senza le regole sul bere (vedi `src/utils/sober.js`).
 I suoni sono generati dal codice, senza file audio (`src/utils/sounds.js`): con l'app avviata si ascoltano tutti su `/suoni.html`.
-App React + Vite, impacchettata per Android con Capacitor.
+App React + Vite, impacchettata per Android e iPhone con Capacitor.
 
 ## Avvio
 
@@ -39,6 +39,21 @@ cd android
 
 Il file da installare è `android/app/build/outputs/apk/debug/app-debug.apk`.
 Per l'online, `VITE_BACKEND_URL` va impostato prima di `npm run build`.
+
+## App iPhone
+
+Il progetto Xcode è in `ios/`. Il workflow `.github/workflows/ios.yml` lo compila a ogni
+modifica della parte iOS; lanciato a mano (Actions > App iPhone > Run workflow)
+firma l'app e la carica su TestFlight. Per lanciarlo a mano deve essere su `main`.
+
+Servono l'app creata su App Store Connect con ID `it.signoryahtzee.app` e questi valori
+in Settings > Secrets and variables > Actions:
+
+- secret `ASC_KEY_P8`: contenuto del file `.p8` della chiave API (ruolo Admin)
+- secret `ASC_KEY_ID`, `ASC_ISSUER_ID`, `APPLE_TEAM_ID`
+- variabile `VITE_BACKEND_URL`: server online in `https`; senza, l'online non funziona
+
+Con un Mac: `npm run build`, `npx cap sync ios`, `npx cap open ios`.
 
 ## Controlli
 
