@@ -45,6 +45,9 @@ Per l'online, `VITE_BACKEND_URL` va impostato prima di `npm run build`.
 Il progetto Xcode è in `ios/`. Il workflow `.github/workflows/ios.yml` lo compila a ogni
 modifica della parte iOS; lanciato a mano (Actions > App iPhone > Run workflow)
 firma l'app e la carica su TestFlight. Per lanciarlo a mano deve essere su `main`.
+Il primo di ogni mese ricarica da solo la versione di `main`, perché su TestFlight le
+build scadono dopo 90 giorni. Dopo 60 giorni senza attività nel repo GitHub sospende
+i lanci automatici: si riattivano da Actions > App iPhone > Enable workflow.
 
 Servono l'app creata su App Store Connect con ID `it.signoryahtzee.app` e questi valori
 in Settings > Secrets and variables > Actions:
