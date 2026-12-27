@@ -61,9 +61,11 @@ export function useRouletteGame() {
     stage,
     setPlayerNames: (playerNames) => setGame((g) => ({ ...g, playerNames })),
     setMode: (mode) => setGame((g) => ({ ...g, mode })),
+    setBraveGives: (braveGives) => setGame((g) => ({ ...g, braveGives })),
+    setMissDrinks: (missDrinks) => setGame((g) => ({ ...g, missDrinks })),
     startGame: () => start((g) => engine.newGame({ ...g, playerNames: uniqueNames(g.playerNames).slice(0, MAX_PLAYERS), sober })),
     rematch: () => start(engine.newGame),
-    resetGame: () => restart(({ playerNames, mode }) => ({ ...engine.SETUP, playerNames, mode })),
+    resetGame: () => restart(({ playerNames, mode, braveGives, missDrinks }) => ({ ...engine.SETUP, playerNames, mode, braveGives, missDrinks })),
     shoot: (target) => {
       if (moving.current || !engine.canShoot(latest.current, target)) return;
       show({ type: 'aim', target }, () => {

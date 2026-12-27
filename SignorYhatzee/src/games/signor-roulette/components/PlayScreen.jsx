@@ -6,9 +6,8 @@ import InfoList from '../../../components/InfoList';
 import Modal from '../../../components/Modal';
 import PlayerButtons from '../../../components/PlayerButtons';
 import TurnNote from '../../../components/TurnNote';
-import { forMode } from '../../../utils/sober';
-import { MEMORY_SIPS, BRAVE_SIPS, itemsFor } from '../constants';
-import { RULES, messageText, pendingText, plural } from '../texts';
+import { BRAVE_SIPS, MEMORY_SIPS, MISS_SIPS, itemsFor } from '../constants';
+import { messageText, pendingText, plural, rulesFor } from '../texts';
 import { canGive, canRemember, canUse, isAlive, isLastRound, roundOf } from '../utils/engine';
 import ItemIcon from './ItemIcon';
 import ItemModal from './ItemModal';
@@ -16,11 +15,11 @@ import PeekModal from './PeekModal';
 import Shell from './Shell';
 import Table from './Table';
 
-function Rules({ sober }) {
-  const items = Object.values(itemsFor(sober)).map(({ id, name, text }) => ({ key: id, title: <><ItemIcon item={id} /> {name}</>, text }));
+function Rules({ game }) {
+  const items = Object.values(itemsFor(game.sober)).map(({ id, name, text }) => ({ key: id, title: <><ItemIcon item={id} /> {name}</>, text }));
   return (
     <>
-      <InfoList items={forMode(RULES, sober)} />
+      <InfoList items={rulesFor(game)} />
       <h3 className="section-title">Gli oggetti</h3>
       <InfoList items={items} />
     </>
@@ -29,9 +28,10 @@ function Rules({ sober }) {
 
 function Controls({ state, onAim, onItem, onMemory }) {
   const { game, shoot, online } = state;
-  const { players, turn, sober, double } = game;
+  const { players, turn, sober, double, braveGives, missDrinks } = game;
   const me = players[turn];
   const items = itemsFor(sober);
+  const brave = braveGives ? `A vuoto: fai bere ${BRAVE_SIPS}` : 'Carico: perdi una vita';
   return (
     <div className="roulette-controls">
       {/* Online di chi è il turno lo dice già TurnNote */}
@@ -41,8 +41,8 @@ function Controls({ state, onAim, onItem, onMemory }) {
         </h2>
       )}
       <div className="btn-row">
-        <button className="btn btn-primary" onClick={() => shoot(turn)}>🦆 Su di me<small>{sober ? 'A vuoto: peschi un oggetto' : `A vuoto: fai bere ${BRAVE_SIPS}`}</small></button>
-        <button className="btn roulette-danger" onClick={onAim}>🎯 Su un altro<small>Carico: perde una vita</small></button>
+        <button className="btn btn-primary" onClick={() => shoot(turn)}>🦆 Su di me<small>{sober ? 'A vuoto: peschi un oggetto' : brave}</small></button>
+        <button className="btn roulette-danger" onClick={onAim}>🎯 Su un altro<small>{missDrinks && !sober ? `A vuoto: bevi ${MISS_SIPS}` : 'Carico: perde una vita'}</small></button>
       </div>
       {me.items.length > 0 && (
         <div className="roulette-items">
@@ -76,12 +76,14 @@ export default function PlayScreen({ state, onExit }) {
     if (targets.length === 1) shoot(targets[0]);
     else setAsking('aim');
   };
+  // Il colpo visto di nascosto: agli altri telefoni arriva a parte, e può metterci un attimo
+  const peeked = online && !online.isHost ? secret : pending;
   const giving = pending && pending.type !== 'peek' && !stage && pendingText(game);
 
   return (
     <div className="app roulette-screen">
       <GameHeader game="roulette" onBack={onExit} onNewGame={resetGame}>
-        <InfoButton title="Regole di gioco"><Rules sober={sober} /></InfoButton>
+        <InfoButton title="Regole di gioco"><Rules game={game} /></InfoButton>
       </GameHeader>
 
       <main className="app-main">
@@ -117,8 +119,8 @@ export default function PlayScreen({ state, onExit }) {
         </Modal>
       )}
 
-      {pending?.type === 'peek' && !stage && can('closePeek') && (
-        <PeekModal key={count} item={pending.item} player={players[pending.from]} secret={online && !online.isHost ? secret ?? { live: null } : pending} isPrivate={!!online} onClose={closePeek} />
+      {pending?.type === 'peek' && peeked && !stage && can('closePeek') && (
+        <PeekModal key={count} item={pending.item} player={players[pending.from]} secret={peeked} isPrivate={!!online} onClose={closePeek} />
       )}
       {giving && (
         <EventModal

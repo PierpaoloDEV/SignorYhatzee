@@ -64,8 +64,8 @@ export function useDragoGame() {
   }, [cells, players, currentPlayerIndex, lastingEffects]);
 
   // L'animazione del dado gira per prima; il risultato resta visibile per
-  // una pausa (ROLL_RESULT_PAUSE_MS) e solo dopo la pedina avanza davvero
-  // e si apre il modale con le info sulla casella su cui è atterrata.
+  // una pausa (ROLL_RESULT_PAUSE_MS) e solo dopo la pedina avanza davvero.
+  // Il modale della casella si vede quando ci è arrivata camminando (useWalk).
   const rollDice = useCallback(() => {
     if (eventModalOpen || resolving || players.length === 0) return;
 

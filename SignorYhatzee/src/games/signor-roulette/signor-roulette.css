@@ -1,6 +1,7 @@
 /* Tavolo, papera, cartucce e scene: il resto dello stile è in App.css.
    I tempi delle scene vanno d'accordo con stages.js. */
 .roulette-screen { gap: 8px; overflow-x: clip; }
+.roulette-screen .title { font-size: clamp(1rem, 4.6vw, 1.25rem); } /* intero anche a 360px */
 /* Dall'alto, così il tavolo non salta quando spariscono i comandi */
 .roulette-screen .app-main { justify-content: flex-start; gap: 8px; }
 
@@ -48,6 +49,16 @@
 .roulette-duck-svg { width: 100%; height: 100%; filter: drop-shadow(0 5px 5px rgb(0 0 0 / .45)); }
 .roulette-duck--left .roulette-duck-svg { scale: 1 -1; }
 .roulette-duck--tense .roulette-duck-svg { animation: roulette-tense .09s .6s infinite alternate; }
+.roulette-duck--blended .roulette-duck-svg { animation: roulette-blend 1.1s cubic-bezier(.5, 0, .3, 1); }
+@keyframes roulette-blend { to { transform: rotate(1440deg); } }
+.roulette-whirl { position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; font-size: 6rem; opacity: 0; pointer-events: none; animation: roulette-whirl 1.1s; }
+@keyframes roulette-whirl {
+  0% { transform: scale(.3); }
+  25% { transform: translateX(-18px) scale(1.1); opacity: .9; }
+  50% { transform: translateX(18px) scale(1.1) scaleX(-1); opacity: .9; }
+  75% { transform: translateX(-12px) scale(1.1); opacity: .9; }
+  to { transform: scale(.4); opacity: 0; }
+}
 .roulette-barrel { transform-origin: 75px 30px; transition: transform .3s; }
 .roulette-duck--sawn .roulette-barrel { transform: scaleX(.5); }
 .roulette-winner { width: 150px; margin: 0 auto; }
@@ -72,6 +83,14 @@
   0% { transform: none; }
   45% { transform: translate(40px, -80px) rotate(400deg); }
   to { transform: translate(80px, 70px) rotate(820deg); opacity: 0; }
+}
+/* Colpo in più: scende dall'alto e s'infila nella papera */
+.roulette-shell--in { position: absolute; left: 50%; top: 50%; z-index: 4; margin: -18px -8px; opacity: 0; animation: roulette-in 1.1s; }
+@keyframes roulette-in {
+  0% { transform: translateY(-130px) scale(1.6); opacity: 0; }
+  20%, 55% { transform: translateY(-84px) scale(1.6) rotate(12deg); opacity: 1; }
+  85% { transform: scale(.8); opacity: 1; }
+  to { transform: scale(.2); opacity: 0; }
 }
 .roulette-tray {
   position: absolute;
@@ -158,5 +177,5 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .roulette-table--bang, .roulette-duck--tense .roulette-duck-svg, .roulette-burst span, .roulette-dark { animation: none; }
+  .roulette-table--bang, .roulette-duck--tense .roulette-duck-svg, .roulette-duck--blended .roulette-duck-svg, .roulette-burst span, .roulette-dark { animation: none; }
 }

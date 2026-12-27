@@ -1,6 +1,6 @@
 import { shuffle } from '../../../utils/players';
 import {
-  BEER_SIPS, BRAVE_SIPS, COLORS, DEATH_SIPS, HURT_SIPS, ITEM_IDS, MATCH_SIPS, MAX_ITEMS, MAX_PLAYERS, MEMORY_SIPS, MODES, ROUND_SIPS,
+  BEER_SIPS, BRAVE_SIPS, COLORS, DEATH_SIPS, HURT_SIPS, ITEM_IDS, MATCH_SIPS, MAX_ITEMS, MAX_PLAYERS, MEMORY_SIPS, MISS_SIPS, MODES, ROUND_SIPS,
 } from '../constants';
 
 /**
@@ -13,8 +13,12 @@ import {
  * - pending: cosa si aspetta prima di andare avanti:
  *   { type: 'peek', from, item, live, at } uno sta guardando un colpo di nascosto
  *   { type: 'brave' | 'round' | 'match', from, sips } uno deve dare dei sorsi
+ *
+ * Regole a scelta, che da astemi non contano:
+ * - braveGives: chi si spara addosso a vuoto sceglie chi beve
+ * - missDrinks: chi spara a vuoto a un altro beve
  */
-export const SETUP = { screen: 'setup', playerNames: ['', ''], mode: 'quick' };
+export const SETUP = { screen: 'setup', playerNames: ['', ''], mode: 'quick', braveGives: true, missDrinks: false };
 
 const rnd = (n) => Math.floor(Math.random() * n);
 const pick = (list) => list[rnd(list.length)];
@@ -57,12 +61,14 @@ function startRound(g) {
   return happen(g, { type: 'round' });
 }
 
-export function newGame({ playerNames, mode, sober = false }) {
+export function newGame({ playerNames, mode, braveGives = SETUP.braveGives, missDrinks = SETUP.missDrinks, sober = false }) {
   const names = playerNames.slice(0, MAX_PLAYERS);
   return startRound({
     screen: 'game',
     playerNames: names,
     mode,
+    braveGives,
+    missDrinks,
     sober,
     rounds: roundsFor(mode, names.length),
     round: -1,
@@ -166,8 +172,9 @@ export function shoot(old, target) {
     me.brave += 1;
     // Da astemi, al posto dei sorsi da dare, un oggetto
     if (g.sober) gained = giveItem(g, me);
-    else g.pending = { type: 'brave', from: player, sips: BRAVE_SIPS };
+    else if (g.braveGives) g.pending = { type: 'brave', from: player, sips: BRAVE_SIPS };
   }
+  if (!live && target !== player && g.missDrinks) hit.sips = drink(g, player, MISS_SIPS);
   let skipped = [];
   if (!closeRound(g)) {
     if (g.double && me.lives > 0) g.double = false;
@@ -186,6 +193,7 @@ export function canUse(g, item) {
   switch (item) {
     case 'saw': return !g.saw;
     case 'double': return !g.double;
+    case 'blend': return g.left > 1;
     case 'cuffs': return others(g).some((i) => canCuff(g, i));
     case 'steal': return stealable(g).length > 0;
     case 'smoke': return canHeal(g, current(g));
@@ -199,13 +207,19 @@ function applyItem(g, item, target) {
   switch (item) {
     case 'lens': g.pending = { type: 'peek', from: g.turn, item, live: g.shells[0], at: 0 }; return {};
     case 'phone': {
-      // Con un colpo solo non c'è niente da dire
-      const at = g.shells.length > 1 ? 1 + rnd(g.shells.length - 1) : null;
-      g.pending = { type: 'peek', from: g.turn, item, live: at === null ? null : g.shells[at], at };
+      // at resta null se di carichi non ce ne sono più
+      const at = pick(g.shells.flatMap((live, i) => (live ? [i] : []))) ?? null;
+      g.pending = { type: 'peek', from: g.turn, item, live: at !== null, at };
       return {};
     }
     case 'beer': return { sips: drink(g, g.turn, BEER_SIPS), live: eject(g) };
     case 'flip': g.shells[0] = !g.shells[0]; return {};
+    case 'blend': g.shells = shuffle(g.shells); return {};
+    case 'extra':
+      g.shells.splice(rnd(g.shells.length + 1), 0, true); // può finire ovunque, anche primo o ultimo
+      g.left = g.shells.length;
+      g.loaded = { ...g.loaded, live: g.loaded.live + 1 };
+      return {};
     case 'saw': g.saw = true; return {};
     case 'double': g.double = true; return {};
     case 'cuffs': g.players[target].cuffed = true; return {};

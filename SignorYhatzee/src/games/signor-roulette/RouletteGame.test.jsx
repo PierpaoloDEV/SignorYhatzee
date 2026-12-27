@@ -102,6 +102,8 @@ describe('su un telefono solo', () => {
     render(<RouletteGame onExit={() => {}} />);
     NAMES.forEach((name, i) => fireEvent.change(document.querySelectorAll('.player-names input')[i], { target: { value: name } }));
     screen.getByText('Una manche, 3 vite e 2 oggetti a ricarica');
+    tap('A vuoto su di te: scegli chi beve: successivo');
+    tap('A vuoto su un altro: bevi: successivo');
     tap('Partita: successivo');
     screen.getByText('Tre manche: 2, 3, 4 vite e 1, 2, 3 oggetti a ricarica');
     tap(/Inizia/);
@@ -110,7 +112,24 @@ describe('su un telefono solo', () => {
     screen.getByText(/Guardate bene/);
     expect(screen.queryByRole('button', { name: /Su di me/ })).toBe(null);
     wait(8 * 170 + 3000);
-    screen.getByRole('button', { name: /Su di me/ });
+    expect(screen.getByRole('button', { name: /Su di me/ }).textContent).toContain('Carico: perdi una vita');
+    expect(screen.getByRole('button', { name: /Su un altro/ }).textContent).toContain('A vuoto: bevi 1');
+    expect(load('roulette')).toMatchObject({ braveGives: false, missDrinks: true });
+    tap('Nuova partita');
+    tap('Sì, nuova partita');
+    screen.getByText('✅ Sì'); // le scelte restano
+    screen.getByText('❌ No');
+  });
+
+  it('se è a scelta, chi spara a vuoto a un altro beve', () => {
+    start([false, true], { missDrinks: true });
+    tap(/Su un altro/);
+    tap(/Bob/);
+    wait(1900);
+    screen.getByText('🦆 A vuoto: Bob è ancora in piedi, e Ada beve 1 sorso');
+    expect(load('roulette').players[0].drunk).toBe(0); // si salva a scena finita
+    wait(1300);
+    expect(load('roulette').players[0].drunk).toBe(1);
   });
 
   it('con la lente gli altri prima si girano', () => {
@@ -122,6 +141,29 @@ describe('su un telefono solo', () => {
     expect(screen.queryByText(/Il prossimo è/)).toBe(null);
     tap(/Fammi vedere/);
     screen.getByText('Il prossimo è carico');
+  });
+
+  it('col telefono la nonna dice dov\'è un colpo carico, o che sono finiti', () => {
+    const call = () => { tap('Telefono'); tap('Usa'); wait(300); tap(/Fammi vedere/); };
+    start([false, false, true], { items: { 0: ['phone'] } });
+    call();
+    screen.getByText('Il 3° colpo da adesso è carico');
+    cleanup();
+    start([false, false], { items: { 0: ['phone'] } });
+    call();
+    screen.getByText(/di colpi carichi non ce ne sono più/);
+  });
+
+  it('frullatore e colpo in più si raccontano a tutti, e il colpo si vede rivedendo il caricatore', () => {
+    start([false, false, true], { items: { 0: ['blend', 'extra'] } });
+    tap('Frullatore'); tap('Usa');
+    screen.getByText(/Tutto frullato/);
+    wait(1300);
+    tap('Colpo in più'); tap('Usa');
+    screen.getByText('🧨 Ada ha infilato un colpo carico in più, chissà dove');
+    wait(1300);
+    tap(/Non ti ricordi i colpi/);
+    expect(screen.getByRole('dialog').querySelectorAll('.roulette-shell--live')).toHaveLength(2);
   });
 
   it('l\'adrenalina ruba le manette e chiede chi ammanettare', () => {
