@@ -2,7 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import io from 'socket.io-client';
 import { clearSession, loadSession, savedRoomCode, saveSession } from './session';
 
-const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3001';
+// Le app compilate usano il server pubblico, in sviluppo quello locale
+const DEFAULT_URL = import.meta.env.PROD ? 'https://signoryahtzeebe.onrender.com' : 'http://localhost:3001';
+const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || DEFAULT_URL;
 const NO_CHANNELS = { game: null, quest: null, evening: null };
 
 // Connessione alla stanza. Non conosce le regole: i giochi si scambiano stato e
