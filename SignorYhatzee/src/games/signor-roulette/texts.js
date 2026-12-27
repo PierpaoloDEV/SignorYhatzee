@@ -1,5 +1,6 @@
+import { forMode } from '../../utils/sober';
 import {
-  BEER_SIPS, BRAVE_SIPS, DEATH_SIPS, HURT_SIPS, MATCH_SIPS, MAX_ITEMS, MEMORY_SIPS, MODES, ROUND_SIPS, itemsFor,
+  BEER_SIPS, BRAVE_SIPS, DEATH_SIPS, HURT_SIPS, MATCH_SIPS, MAX_ITEMS, MEMORY_SIPS, MISS_SIPS, MODES, ROUND_SIPS, itemsFor,
 } from './constants';
 
 export const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
@@ -7,17 +8,20 @@ export const sipsText = (n) => plural(n, 'sorso', 'sorsi');
 const livesText = (n) => plural(n, 'vita', 'vite');
 export const shellText = (live) => (live ? 'carico' : 'a vuoto');
 
-export const RULES = [
+// Le due regole a scelta cambiano quella del colpo a vuoto
+const blankText = ({ braveGives, missDrinks }) => `Su un altro ${missDrinks ? `bevi ${sipsText(MISS_SIPS)}` : 'non succede niente'}. Su di te ${braveGives ? `fai bere ${sipsText(BRAVE_SIPS)} a chi vuoi` : 'l\'hai scampata, e basta'}.`;
+
+export const rulesFor = (game) => forMode([
   { title: 'Scopo', text: 'Restare vivi: vince l\'ultima papera in piedi.' },
-  { title: 'Il caricatore', text: 'Ha da 5 a 8 colpi, e mai più della metà è carica. All\'inizio li vedete tutti, poi si mescolano e si va a memoria. Quando finisce si ricarica, e arrivano oggetti nuovi.' },
+  { title: 'Il caricatore', text: 'Parte con 5-8 colpi, mai più della metà carichi. All\'inizio li vedete tutti, poi si mescolano e si va a memoria. Quando finisce si ricarica, e arrivano oggetti nuovi.' },
   { title: 'Il turno', text: `Usi tutti gli oggetti che vuoi, poi spari: su di te o su un altro. Dopo lo sparo il turno passa. In mano si tengono al massimo ${MAX_ITEMS} oggetti.` },
   { title: 'Colpo carico', text: `Si perde una vita e si beve ${sipsText(HURT_SIPS)}. Chi muore ne beve altri ${DEATH_SIPS}.`, sober: 'Si perde una vita.' },
-  { title: 'A vuoto', text: `Su un altro non succede niente. Su di te fai bere ${sipsText(BRAVE_SIPS)} a chi vuoi.`, sober: 'Su un altro non succede niente. Su di te peschi un oggetto.' },
+  { title: 'A vuoto', text: blankText(game), sober: 'Su un altro non succede niente. Su di te peschi un oggetto.' },
   { title: 'Memoria corta', text: `Per rivedere quanti colpi c'erano e quali sono usciti bevi ${sipsText(MEMORY_SIPS)}.`, sober: 'Una volta a ricarica puoi rivedere quanti colpi c\'erano e quali sono usciti.' },
   { title: 'Veloce', text: `Una manche sola, ${MODES.quick[0].lives} vite e ${MODES.quick[0].items} oggetti a ricarica.` },
   { title: 'Classica', text: `Tre manche, con ${MODES.classic.map((r) => r.lives).join(', ')} vite e ${MODES.classic.map((r) => r.items).join(', ')} oggetti a ricarica. In 4 o più c'è una vita in meno. Nell'ultima manche chi ha una vita sola non si cura più. Vince chi ha più manche, a pari merito chi ha vinto l'ultima.` },
   { title: 'Chi vince', text: `Una manche dà ${sipsText(ROUND_SIPS)}, la partita ${MATCH_SIPS}.`, sober: null },
-];
+], game.sober);
 
 const skippedText = (players, skipped = []) => (skipped.length > 0
   ? ` · 🔗 ${skipped.map((i) => players[i].name).join(' e ')} in manette, salta il turno` : '');
@@ -25,9 +29,9 @@ const skippedText = (players, skipped = []) => (skipped.length > 0
 const hurtText = (name, { lost, died, sips }) => `${died ? `💀 ${name} è morto stecchito` : `⚡ ${name} perde ${lost === 1 ? 'una vita' : livesText(lost)}`}${sips > 0 ? ` e beve ${sipsText(sips)}` : ''}`;
 
 function shotText({ players }, event, items) {
-  const { player, target, live, gained } = event;
+  const { player, target, live, gained, sips } = event;
   if (live) return hurtText(players[target].name, event);
-  if (player !== target) return `🦆 A vuoto: ${players[target].name} è ancora in piedi`;
+  if (player !== target) return `🦆 A vuoto: ${players[target].name} è ancora in piedi${sips > 0 ? `, e ${players[player].name} beve ${sipsText(sips)}` : ''}`;
   return `🦆 A vuoto! ${players[player].name} ha avuto coraggio${gained ? ` e pesca: ${items[gained].name}` : ''}`;
 }
 
@@ -39,6 +43,8 @@ function itemText({ players }, event, items) {
     case 'phone': return `📱 La nonna ha detto qualcosa a ${me}`;
     case 'beer': return `${items.beer.icon} ${me}${sips > 0 ? ` beve ${BEER_SIPS} e` : ''} scarta un colpo: era ${shellText(live)}`;
     case 'flip': return `🔄 ${me} ha ribaltato il prossimo colpo`;
+    case 'blend': return '🌪️ Tutto frullato: l\'ordine dei colpi non è più quello';
+    case 'extra': return `🧨 ${me} ha infilato un colpo carico in più, chissà dove`;
     case 'saw': return `Motosega: il prossimo colpo carico toglie ${livesText(2)}`;
     case 'double': return `✌️ ${me} in questo turno spara due volte`;
     case 'cuffs': return `🔗 ${players[target].name} è in manette: salta il prossimo turno`;

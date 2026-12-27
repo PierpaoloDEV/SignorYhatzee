@@ -20,8 +20,8 @@ export default function PeekModal({ item, player, secret, isPrivate, onClose }) 
     );
   }
   const { live, at } = secret;
-  if (live === null) {
-    return <EventModal icon="👵" color={player.color} title="«Hai mangiato?»" text="È rimasto un colpo solo: la nonna non ha altro da dirti." closeLabel="Nascondi" onClose={onClose} />;
+  if (at === null) {
+    return <EventModal icon="👵" color={player.color} title="«Hai mangiato?»" text="La nonna è tranquilla: di colpi carichi non ce ne sono più." closeLabel="Nascondi" onClose={onClose} />;
   }
   return (
     <EventModal

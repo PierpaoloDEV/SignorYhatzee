@@ -65,6 +65,8 @@ function Scene({ game, stage }) {
     <>
       {typeof event.live === 'boolean' && <Shell live={event.live} className="roulette-shell--fly" />}
       {event.type === 'shot' && <div className={`roulette-stamp ${event.live ? 'roulette-stamp--live' : ''}`}>{event.live ? 'BANG' : 'QUACK'}</div>}
+      {event.item === 'blend' && <div className="roulette-whirl" aria-hidden="true">🌪️</div>}
+      {event.item === 'extra' && <Shell live className="roulette-shell--in" />}
       {isWounded(game) && (
         <>
           <Burst died={event.died} style={spot(hit, players.length)} />
@@ -93,7 +95,7 @@ export default function Table({ game, stage }) {
       <div className="roulette-felt" />
       {players.filter((_, i) => isAlive(game, i)).length > 2 && <div className="roulette-way" aria-hidden="true">{dir > 0 ? '↻' : '↺'}</div>}
       <div
-        className={`roulette-duck ${stage?.type === 'aim' ? 'roulette-duck--tense' : ''} ${saw ? 'roulette-duck--sawn' : ''} ${Math.cos((facing * Math.PI) / 180) < -0.01 ? 'roulette-duck--left' : ''}`}
+        className={`roulette-duck ${stage?.type === 'aim' ? 'roulette-duck--tense' : ''} ${saw ? 'roulette-duck--sawn' : ''} ${showing && event.item === 'blend' ? 'roulette-duck--blended' : ''} ${Math.cos((facing * Math.PI) / 180) < -0.01 ? 'roulette-duck--left' : ''}`}
         style={{ rotate: `${facing}deg` }}
       >
         <Duck />

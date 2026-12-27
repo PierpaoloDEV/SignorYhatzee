@@ -1,6 +1,4 @@
 export const BOARD_SIZE = 70;
-export const BOARD_ROWS = 7;
-export const BOARD_COLS = 10; // BOARD_ROWS * BOARD_COLS deve restare uguale a BOARD_SIZE
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 10;
 
@@ -8,9 +6,8 @@ export const BASE_RULE = "Chi non rispetta una sfida o non vuole/può bere la qu
 export const SOBER_BASE_RULE = "Chi perde o rifiuta una sfida subisce una penitenza decisa dal gruppo.";
 
 export const ROLL_ANIM_MS = 700; // quanto dura il suono del dado
-// Tempo in cui resta visibile il risultato del dado prima che si apra
-// il modale informativo della casella su cui si è atterrati.
-export const ROLL_RESULT_PAUSE_MS = 1300;
+// Il risultato del dado resta fermo un attimo prima che la pedina parta
+export const ROLL_RESULT_PAUSE_MS = 500;
 
 export const PAWN_COLORS = [
   '#ef4444', '#f97316', '#eab308', '#22c55e',

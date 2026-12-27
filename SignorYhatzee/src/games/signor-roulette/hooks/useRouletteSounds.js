@@ -2,14 +2,14 @@ import { useSound } from '../../../hooks/useSound';
 import { SHELL_MS, hideAt, isWounded, stageKey } from '../stages';
 
 const ITEM_SOUNDS = {
-  beer: 'pop', flip: 'slot', saw: 'roar', double: 'start', cuffs: 'unlock', smoke: 'cough', remote: 'rewind', phone: 'ding', lens: 'psst',
+  beer: 'pop', flip: 'slot', blend: 'wind', extra: 'unlock', saw: 'roar', double: 'start', cuffs: 'unlock', smoke: 'cough', remote: 'rewind', phone: 'ding', lens: 'psst',
 };
 
 function resultSounds(game) {
   const { type, live, item, good, died, sips } = game.event;
   const drink = (at) => (sips > 0 ? [['drink', at]] : []);
   const wound = isWounded(game) ? [[died ? 'gong' : 'bolt', 1], ...drink(1.7)] : [];
-  if (type === 'shot') return [[live ? 'shot' : 'pop', 0], ...wound];
+  if (type === 'shot') return [[live ? 'shot' : 'pop', 0], ...(live ? wound : drink(0.5))];
   if (item === 'pill') return [[good ? 'yes' : 'fart', 0], ...wound];
   return [[ITEM_SOUNDS[item], 0], ...drink(0.4)];
 }

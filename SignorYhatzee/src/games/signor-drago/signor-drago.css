@@ -1,70 +1,67 @@
-/* Solo il tabellone: il resto dello stile è in App.css. */
-.drago-grid {
-  /* 270px = barra, turno, dado e margini */
-  width: min(100%, (100vh - 270px) * 10 / 7);
-  aspect-ratio: 10 / 7;
-  display: grid;
-  padding: 5px;
-  border: 1px solid rgb(var(--accent-rgb) / .25);
-  border-radius: 10px;
-  background: linear-gradient(160deg, #2a1a16, #0d0809);
+/* Solo la mappa: il resto dello stile è in App.css. */
+.drago-screen .app-main { gap: 12px; }
+
+/* Prende tutto lo spazio che resta; dentro si scorre lungo il drago */
+.drago-map {
+  position: relative;
+  flex: 1 0 300px;
+  width: 100%;
+  max-width: 480px;
+  overflow: hidden;
+  border: 2px solid rgb(var(--accent-rgb) / .45);
+  border-radius: 16px;
+  background: #0b1026;
   box-shadow: var(--shadow);
 }
+.drago-scroll { position: absolute; inset: 0; overflow-y: auto; scrollbar-width: none; }
+.drago-scroll::-webkit-scrollbar { display: none; }
+.drago-scroll svg { display: block; width: 100%; }
+.drago-map text { text-anchor: middle; dominant-baseline: central; user-select: none; -webkit-user-select: none; }
 
-.drago-cell {
-  position: relative;
-  min-width: 0;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  border-radius: 3px;
-  background: linear-gradient(160deg, #241a2a, #110c16);
-  line-height: 1.05;
-}
-.drago-cell:hover { filter: brightness(1.25); }
-.drago-cell-icon { font-size: clamp(.9rem, 2.4vw, 1.5rem); }
-.drago-cell-number { margin-top: 1px; color: var(--muted); font-size: clamp(.55rem, 1.1vw, .75rem); font-weight: 700; }
+.drago-cell { cursor: pointer; outline: none; }
+.drago-cell:hover, .drago-cell:focus-visible { filter: brightness(1.25); }
+.drago-cell-icon { font-size: 15px; }
+.drago-cell-number { fill: #fff; stroke: rgb(0 0 0 / .55); stroke-width: 2px; paint-order: stroke; font-size: 9.5px; font-weight: 900; }
+.drago-cell-goal { fill: #422006; font-size: 16px; font-weight: 900; }
 
-.drago-cell--dragon {
-  z-index: 1;
-  border: 2px solid var(--red);
-  background: radial-gradient(circle, #7f1d1d, #1a0303);
-  box-shadow: 0 0 20px var(--red);
-}
+.drago-pawn { pointer-events: none; transition: transform .2s ease-in-out; }
+.drago-pawn--active > g { animation: drago-bob .7s infinite alternate ease-in-out; }
+@keyframes drago-bob { to { transform: translateY(-5px); } }
+.drago-breath { transform-box: fill-box; transform-origin: 100% 50%; animation: drago-breath .35s infinite alternate; }
+.drago-cheers { transform-box: fill-box; transform-origin: 100% 100%; animation: drago-cheers 1.1s infinite alternate ease-in-out; }
+@keyframes drago-cheers { from { transform: rotate(-7deg); } to { transform: rotate(7deg) translateY(-3px); } }
+@keyframes drago-breath { to { transform: scale(1.18, .85); } }
 
-.drago-pawns {
+/* A che punto sono tutti, dalla coda alla testa */
+.drago-race {
   position: absolute;
-  right: 2px;
-  bottom: 2px;
-  max-width: 80%;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 1px;
+  top: 22px;
+  right: 7px;
+  bottom: 14px;
+  width: 7px;
+  border-radius: 9px;
+  background: linear-gradient(#22c55e, #14532d);
+  box-shadow: 0 0 0 2px rgb(0 0 0 / .5);
+  pointer-events: none;
 }
-.drago-pawn {
-  width: clamp(11px, 1.7vw, 17px);
-  aspect-ratio: 1;
-  border: 2px solid #fff;
-  border-radius: 50%;
-  box-shadow: 0 0 4px rgb(0 0 0 / .7);
-}
+.drago-race::before { content: '🐉'; position: absolute; top: -20px; right: -4px; font-size: 16px; }
+.drago-race i { position: absolute; left: -4px; width: 15px; height: 15px; margin-bottom: -7px; border: 2px solid #fff; border-radius: 50%; transition: bottom .25s; }
+.drago-race--active { z-index: 1; box-shadow: 0 0 8px #fff; }
 
-/* Telefono in orizzontale: tabellone a sinistra, comandi in colonna a destra */
+/* Telefono in orizzontale: mappa a sinistra, comandi in colonna a destra */
 @media (orientation: landscape) and (max-height: 500px) {
   .drago-screen { padding-top: 8px; padding-bottom: 8px; }
-  .drago-screen .game-header { position: absolute; top: 8px; right: 12px; width: 180px; justify-content: space-between; }
+  .drago-screen .game-header { position: absolute; top: 8px; right: 12px; width: 230px; justify-content: space-between; }
   .drago-screen .title { display: none; }
   .drago-screen .app-main {
     display: grid;
-    grid-template: 1fr auto auto 1fr / 1fr 180px;
+    grid-template: repeat(4, min-content) 1fr / 1fr 230px;
     justify-items: center;
-    gap: 12px;
+    gap: 8px 12px;
   }
-  .drago-grid { grid-area: 1 / 1 / -1 / 2; align-self: center; width: min(100%, (100vh - 20px) * 10 / 7); }
-  .drago-screen .turn-banner { grid-area: 2 / 2; }
-  .drago-screen .roll-row { grid-area: 3 / 2; flex-direction: column; }
+  .drago-map { grid-area: 1 / 1 / -1 / 2; height: calc(100dvh - 16px); }
+  .drago-screen .turn-banner { margin-top: 56px; }
+  .drago-screen .roll-row { flex-wrap: nowrap; gap: 10px; }
+  .drago-screen .roll-row .btn { padding-inline: 14px; }
 }
+@media (prefers-reduced-motion: reduce) { .drago-pawn--active > g, .drago-breath, .drago-cheers { animation: none; } }

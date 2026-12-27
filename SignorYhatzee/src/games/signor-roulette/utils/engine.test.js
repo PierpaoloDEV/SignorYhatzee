@@ -70,6 +70,20 @@ describe('sparare', () => {
     expect(drunk(e.proceed(g, 2))).toEqual([0, 0, 1, 0]);
   });
 
+  it('regole a scelta: a vuoto addosso non si fa bere nessuno, a vuoto su un altro si beve', () => {
+    const rules = { braveGives: false, missDrinks: true };
+    const self = e.shoot(table([false, true], rules), 0);
+    expect([self.pending, self.turn, drunk(self), self.players[0].brave]).toEqual([null, 1, [0, 0, 0], 1]);
+    const miss = e.shoot(table([false, true], rules), 1);
+    expect([drunk(miss), miss.event.sips, miss.turn, lives(miss)]).toEqual([[1, 0, 0], 1, 1, [3, 3, 3]]);
+    expect(drunk(e.shoot(table([true, false], rules), 1))).toEqual([0, 1, 0]); // carico: beve solo chi è colpito
+    // Da astemi non contano, e la rivincita se le ricorda
+    const sober = { ...rules, sober: true };
+    expect(e.shoot(table([false, true], sober), 0).players[0].items).toHaveLength(1);
+    expect(drunk(e.shoot(table([false, true], sober), 1))).toEqual([0, 0, 0]);
+    expect(e.newGame(miss)).toMatchObject(rules);
+  });
+
   it('da astemi il coraggio porta un oggetto, e nessuno beve', () => {
     const g = e.shoot(table([false, true, true], { sober: true }), 0);
     expect([g.pending, g.players[0].items.length, drunk(e.shoot(g, 0))]).toEqual([null, 1, [0, 0, 0]]);
@@ -106,9 +120,15 @@ describe('oggetti', () => {
     expect(JSON.stringify(e.publicGame(lens).pending)).not.toMatch(/live|at/);
     expect(e.closePeek(lens)).toMatchObject({ pending: null, turn: 0 });
 
-    const phone = use(table([true, false], { items: { 0: ['phone'] } }), 'phone');
-    expect(e.secretFor(phone, 'Ada')).toEqual({ live: false, at: 1 });
-    expect(e.secretFor(use(table([true], { items: { 0: ['phone'] } }), 'phone'), 'Ada')).toEqual({ live: null, at: null });
+  });
+
+  it('il telefono dice dov\'è un colpo carico, a caso tra quelli rimasti', () => {
+    const call = (shells) => e.secretFor(e.playItem(table(shells, { items: { 0: ['phone'] } }), { item: 'phone' }), 'Ada');
+    vi.spyOn(Math, 'random').mockImplementation(fixedRandom(3));
+    const heard = Array.from({ length: 60 }, () => call([true, false, true, false, true]));
+    expect(heard.every((h) => h.live)).toBe(true);
+    expect([...new Set(heard.map((h) => h.at))].sort()).toEqual([0, 2, 4]); // anche il prossimo
+    expect(call([false, false])).toEqual({ live: false, at: null }); // carichi finiti
   });
 
   it('la birra scarta un colpo e il turno resta', () => {
@@ -138,6 +158,23 @@ describe('oggetti', () => {
   it('chi si ammazza con la doppietta non spara più', () => {
     const g = e.shoot(use(table([true, true], { items: { 0: ['double'] }, lives: { 0: 1 } }), 'double'), 0);
     expect([g.turn, g.double]).toEqual([1, false]);
+  });
+
+  it('frullatore: gli stessi colpi in un ordine nuovo, e serve più di un colpo', () => {
+    vi.spyOn(Math, 'random').mockImplementation(fixedRandom(4));
+    const shells = [true, true, false, false, false];
+    const mixed = Array.from({ length: 40 }, () => use(table(shells, { items: { 0: ['blend'] } }), 'blend'));
+    expect(mixed.every((g) => g.left === 5 && g.shells.filter(Boolean).length === 2 && g.turn === 0)).toBe(true);
+    expect(new Set(mixed.map((g) => g.shells.join())).size).toBeGreaterThan(6);
+    expect(e.canUse(table([true]), 'blend')).toBe(false);
+  });
+
+  it('colpo in più: un carico in un punto qualsiasi, che tutti possono contare', () => {
+    vi.spyOn(Math, 'random').mockImplementation(fixedRandom(4));
+    const after = Array.from({ length: 60 }, () => use(table([false, false, false], { items: { 0: ['extra'] } }), 'extra'));
+    expect([...new Set(after.map((g) => g.shells.indexOf(true)))].sort()).toEqual([0, 1, 2, 3]);
+    expect(after[0]).toMatchObject({ left: 4, loaded: { live: 1, blank: 3 }, turn: 0 });
+    expect(JSON.stringify(e.publicGame(after[0]).event)).not.toMatch(/live|at"/); // dove sia non si dice
   });
 
   it('manette: salta un turno, ma non due volte di fila', () => {
@@ -243,6 +280,7 @@ describe('fine', () => {
         }
         if (g === before) wrong.push('mossa ignorata');
         if (g.left !== g.shells.length) wrong.push('colpi contati male');
+        if (g.loaded && g.left + g.spent.length !== g.loaded.live + g.loaded.blank) wrong.push('i colpi in vista non tornano');
         if (!g.players.every((p) => p.lives >= 0 && p.lives <= p.max && p.items.length <= MAX_ITEMS)) wrong.push('vite o oggetti fuori dai limiti');
         if (g.screen === 'game' && !e.isAlive(g, g.turn) && !g.pending) wrong.push('tocca a un morto');
       }

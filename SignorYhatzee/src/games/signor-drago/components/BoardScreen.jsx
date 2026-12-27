@@ -11,8 +11,10 @@ import TurnNote from '../../../components/TurnNote';
 import { useSound } from '../../../hooks/useSound';
 import { plannedSips } from '../../../utils/sips';
 import { useSober } from '../../../utils/sober';
+import { BOARD_SIZE } from '../constants';
 import { cellsFor } from '../constants/cells';
 import { EVENT_TITLES, typeOf } from '../constants/cellTypes';
+import { useWalk } from '../hooks/useWalk';
 import Board from './Board';
 
 const DRINKS = /\bbev|\bber|sors|shot|brindisi/i;
@@ -49,10 +51,16 @@ export default function BoardScreen({ state, onExit }) {
   const sober = useSober();
   const cells = cellsFor(sober);
   const [inspectedCell, setInspectedCell] = useState(null);
-  const { name, color } = players[currentPlayerIndex];
+  const { name, color, position } = players[currentPlayerIndex];
+  // Chi gioca prima arriva sulla casella; se quella lo sposta, riparte quando si chiude la finestra
+  const landing = eventModalOpen && activeCell ? activeCell.numero - 1 : position;
+  const { at, left, running, walking } = useWalk(players.map((p, i) => (i === currentPlayerIndex ? landing : p.position)), currentPlayerIndex);
+  const arrived = eventModalOpen && activeCell && !walking;
+  const missing = BOARD_SIZE - 1 - at[currentPlayerIndex];
   useSound(rolling, (on) => on && 'dice');
+  useSound(left > 0 && !running ? left : null, (steps) => steps && 'step');
   useSound(
-    eventModalOpen && activeCell ? `${currentPlayerIndex}-${activeCell.numero}` : null,
+    arrived ? `${currentPlayerIndex}-${activeCell.numero}` : null,
     (landed) => landed && (typeOf(activeCell, sober).sound ?? 'step'),
   );
 
@@ -77,9 +85,9 @@ export default function BoardScreen({ state, onExit }) {
       </GameHeader>
 
       <main className="app-main">
-        <TurnBanner name={name} color={color} />
+        <TurnBanner name={name} color={color}><small>🐉 {missing === 0 ? 'arrivo!' : `a ${missing} casell${missing === 1 ? 'a' : 'e'}`}</small></TurnBanner>
         <TurnNote who={name} />
-        <Board cells={cells} sober={sober} players={players} onInspect={setInspectedCell} />
+        <Board cells={cells} sober={sober} players={players} at={at} current={currentPlayerIndex} rolling={rolling} onInspect={setInspectedCell} />
         <div className="roll-row">
           <Die value={lastRoll} rolling={rolling} color={color} />
           <button className="btn btn-primary" onClick={rollDice} disabled={resolving || eventModalOpen || !can('rollDice')}>
@@ -89,7 +97,7 @@ export default function BoardScreen({ state, onExit }) {
         <SipCount players={players} drunk={drunk} canChange={(i) => can('changeSips', i)} onChange={changeSips} />
       </main>
 
-      {eventModalOpen && activeCell
+      {arrived
         ? <CellModal key={activeCell.numero} cell={activeCell} saved={saves.map((i) => players[i].name)} waitFor={canClose ? null : name} drinkers={!sober && DRINKS.test(activeCell.testo) ? { players, planned } : null} onClose={closeEventModal} />
         : inspectedCell && <CellModal cell={inspectedCell} onClose={() => setInspectedCell(null)} />}
     </div>
