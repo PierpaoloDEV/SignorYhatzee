@@ -21,8 +21,7 @@ npm install
 npm run dev
 ```
 
-In sviluppo l'app usa `http://localhost:3001`, compilata usa il server pubblico (vedi
-`src/online/useRoom.js`). `VITE_BACKEND_URL` li sostituisce entrambi (vedi `.env.example`).
+L'indirizzo del server si imposta con `VITE_BACKEND_URL` (vedi `.env.example`).
 
 ## App Android
 
@@ -39,7 +38,7 @@ cd android
 ```
 
 Il file da installare è `android/app/build/outputs/apk/debug/app-debug.apk`.
-Per usare un altro server online, `VITE_BACKEND_URL` va impostato prima di `npm run build`.
+Per l'online, `VITE_BACKEND_URL` va impostato prima di `npm run build`.
 
 ## App iPhone
 
@@ -55,7 +54,7 @@ in Settings > Secrets and variables > Actions:
 
 - secret `ASC_KEY_P8`: contenuto del file `.p8` della chiave API (ruolo Admin)
 - secret `ASC_KEY_ID`, `ASC_ISSUER_ID`, `APPLE_TEAM_ID`
-- variabile `VITE_BACKEND_URL`, facoltativa: un server online diverso da quello pubblico, in `https`
+- variabile `VITE_BACKEND_URL`: server online in `https`; senza, l'online non funziona
 
 Con un Mac: `npm run build`, `npx cap sync ios`, `npx cap open ios`.
 

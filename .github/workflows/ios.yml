@@ -38,6 +38,7 @@ jobs:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          VITE_BACKEND_URL: ${{ vars.VITE_BACKEND_URL }}
         run: |
           ok=1
           for name in ASC_KEY_P8 ASC_KEY_ID ASC_ISSUER_ID APPLE_TEAM_ID; do
@@ -47,6 +48,7 @@ jobs:
             echo "::error::ASC_KEY_P8 non è valido: incolla tutto il file .p8, comprese le righe BEGIN e END"
             ok=0
           fi
+          [ -n "$VITE_BACKEND_URL" ] || echo "::warning::Manca la variabile VITE_BACKEND_URL: l'online non funzionerà"
           [ "$ok" = 1 ]
 
       - uses: actions/setup-node@v5
